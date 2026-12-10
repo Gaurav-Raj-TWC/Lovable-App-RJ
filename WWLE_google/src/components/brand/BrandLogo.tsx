@@ -1,7 +1,3 @@
-import horizontalColor from "@/assets/won-company-4c-sm.svg.asset.json";
-import horizontalWhite from "@/assets/won-company-wht-lg.svg.asset.json";
-import stackedColor from "@/assets/won-company-stacked-4c-lg.svg.asset.json";
-import stackedWhite from "@/assets/won-company-stacked-wht-lg.svg.asset.json";
 import { cn } from "@/lib/utils";
 
 type Variant =
@@ -11,14 +7,12 @@ type Variant =
   | "stacked-reverse"
   | "oneline-reverse";
 
-/** The Wonderful Company approved logos; ratio = width / height from each SVG viewBox. */
-const MAP: Record<Variant, { url: string; ratio: number }> = {
-  horizontal: { url: horizontalColor.url, ratio: 100.8 / 11.52 },
-  stacked: { url: stackedColor.url, ratio: 213.67 / 99.13 },
-  "horizontal-reverse": { url: horizontalWhite.url, ratio: 437.4 / 50.4 },
-  "stacked-reverse": { url: stackedWhite.url, ratio: 213.67 / 99.13 },
-  "oneline-reverse": { url: horizontalWhite.url, ratio: 437.4 / 50.4 },
-};
+/** Wonderful Ai logo (public/brand/wonderful-ai-logo.png, 1029 x 242). */
+const LOGO_URL = "/brand/wonderful-ai-logo.png";
+const RATIO = 1029 / 242;
+
+/** "-reverse" variants sit on dark backgrounds: render the logo white. */
+const isReverse = (v: Variant) => v.endsWith("-reverse");
 
 interface Props {
   variant?: Variant;
@@ -27,14 +21,17 @@ interface Props {
 }
 
 export function BrandLogo({ variant = "horizontal", height = 32, className }: Props) {
-  const { url, ratio } = MAP[variant];
   return (
     <img
-      src={url}
-      alt="The Wonderful Company"
+      src={LOGO_URL}
+      alt="Wonderful Ai"
       height={height}
-      width={Math.round(height * ratio)}
-      style={{ height, width: "auto" }}
+      width={Math.round(height * RATIO)}
+      style={{
+        height,
+        width: "auto",
+        ...(isReverse(variant) ? { filter: "brightness(0) invert(1)" } : {}),
+      }}
       className={cn("block select-none", className)}
       draggable={false}
     />
