@@ -10,7 +10,7 @@ owns only its own names and never deploys rules, functions or other sites.
 | Hosting site / target | `dev-wwle-initiatives` / `dev-wwle` (rewrites `**` to the Cloud Run service) |
 | Database | RTDB, path `/wwle/...` in the shared instance (`FIREBASE_DATABASE_URL`) |
 | Files | shared bucket (`FIREBASE_STORAGE_BUCKET`), folder `wwle/` |
-| AI | Gemini via API key (`AR_LLM_KEY`), models `gemini-2.5-flash` / `gemini-2.5-flash-image` |
+| AI | Gemini via API key (`AR_LLM_KEY`), text `gemini-3.8-flash`, image `gemini-nano-banana-3` (auto-fallback to `gemini-3.5-flash-lite` / `gemini-nano-banana-2.1` if a model is unavailable; override with `AI_MODEL_<TASK>` / `AI_MODEL_<TASK>_FALLBACK`) |
 | Sign-in | shared passwords, no per-user accounts |
 
 ## Secret Manager secrets (injected as env vars with the same names)
