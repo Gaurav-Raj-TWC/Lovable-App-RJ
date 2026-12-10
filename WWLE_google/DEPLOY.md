@@ -38,8 +38,8 @@ GOOGLE_CLOUD_PROJECT=automation-dev-596d2 FIREBASE_DATABASE_URL=... FIREBASE_STO
   npx tsx scripts/bootstrap-admin.ts --quarter 4 --year 2026
 ```
 
-Brand images (logos, divider photos) are not in the code export: put them in `public/brand/`
-(see `scripts/brand-assets.txt`).
+Branding: the logo is `public/brand/wonderful-ai-logo.png`. Slide dividers and the cover use
+built-in brand-green gradients and the favicon is an inline SVG, so no other image files are needed.
 
 ## Local
 

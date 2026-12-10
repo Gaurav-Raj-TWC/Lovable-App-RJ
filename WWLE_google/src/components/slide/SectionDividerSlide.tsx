@@ -1,20 +1,28 @@
-import dividerShw from "@/assets/divider-shw.jpg.asset.json";
-import dividerPeople from "@/assets/divider-people.jpg.asset.json";
-import dividerCustomers from "@/assets/divider-customers.jpg.asset.json";
-import dividerCi from "@/assets/divider-ci.jpg.asset.json";
-import dividerPhilanthropy from "@/assets/divider-philanthropy.jpg.asset.json";
-import dividerFallback from "@/assets/divider-bg.png.asset.json";
+import { WONDERFUL_HEART_PATH } from "@/components/brand/hero-heart";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { confidentialCopyrightLine } from "./SlideChrome";
 
-/** Photo background per pillar, keyed by the category name rendered on the slide. */
+/** Brand-green gradient (with a faint Wonderful heart) used as each pillar's backdrop. */
+function pillarBackground(from: string, to: string): string {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>` +
+    `<rect width="1920" height="1080" fill="url(#g)"/>` +
+    `<svg x="1180" y="330" width="900" height="857" viewBox="23.9 3.15 5.2 4.95">` +
+    `<path d="${WONDERFUL_HEART_PATH}" fill="#ffffff" fill-opacity="0.08" fill-rule="evenodd"/></svg></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/** Backdrop per pillar, keyed by the category name rendered on the slide. */
 const PILLAR_BACKGROUNDS: Record<string, string> = {
-  "Safety, Health & Wellness": dividerShw.url,
-  "Our People": dividerPeople.url,
-  "Our Customers": dividerCustomers.url,
-  "Continuous Improvement": dividerCi.url,
-  Philanthropy: dividerPhilanthropy.url,
+  "Safety, Health & Wellness": pillarBackground("#046A38", "#64A70B"),
+  "Our People": pillarBackground("#0b3d2a", "#0b7a3c"),
+  "Our Customers": pillarBackground("#12503a", "#3f8f2e"),
+  "Continuous Improvement": pillarBackground("#064e3b", "#2f855a"),
+  Philanthropy: pillarBackground("#14532d", "#84b81a"),
 };
+const FALLBACK_BACKGROUND = pillarBackground("#046A38", "#64A70B");
 
 /** Preloadable list of every divider background (used by the PDF export). */
 export const DIVIDER_BACKGROUND_URLS = Object.values(PILLAR_BACKGROUNDS);
@@ -25,7 +33,7 @@ interface Props {
 }
 
 export function SectionDividerSlide({ sectionName, quarter }: Props) {
-  const background = PILLAR_BACKGROUNDS[sectionName] ?? dividerFallback.url;
+  const background = PILLAR_BACKGROUNDS[sectionName] ?? FALLBACK_BACKGROUND;
 
   return (
     <div
