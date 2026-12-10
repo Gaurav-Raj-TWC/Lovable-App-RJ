@@ -1,0 +1,47 @@
+# Deploy: WWLE Initiatives (Dev) on Cloud Run + Firebase Hosting
+
+Project `automation-dev-596d2`, region `us-central1`. Shared with other apps, so this app
+owns only its own names and never deploys rules, functions or other sites.
+
+| Piece | Name |
+|---|---|
+| Cloud Run service | `wwle-initiatives` (single instance, public) |
+| Artifact Registry repo | `wwle-initiatives` |
+| Hosting site / target | `dev-wwle-initiatives` / `dev-wwle` (rewrites `**` to the Cloud Run service) |
+| Database | RTDB, path `/wwle/...` in the shared instance (`FIREBASE_DATABASE_URL`) |
+| Files | shared bucket (`FIREBASE_STORAGE_BUCKET`), folder `wwle/` |
+| AI | Gemini via API key (`AR_LLM_KEY`), models `gemini-2.5-flash` / `gemini-2.5-flash-image` |
+| Sign-in | shared passwords, no per-user accounts |
+
+## Secret Manager secrets (injected as env vars with the same names)
+
+`AR_LLM_KEY`, `WWLE_Member_Password`, `WWLE_Admin_Password`, `WWLE_Session_Secret`,
+`FIREBASE_DATABASE_URL`, `FIREBASE_STORAGE_BUCKET`.
+The Cloud Run runtime service account needs `roles/secretmanager.secretAccessor` on each,
+access to the RTDB, and `roles/storage.objectAdmin` on the bucket.
+Passwords give roles: member password = normal user, admin password = Site Admin. Users type
+a name at sign-in (shown as "last updated by"). A rotated secret needs a new revision.
+
+## CI (`.github/workflows/deploy-dev.yml`)
+
+Push to `dev`/`Dev` (changes under `WWLE_google/`) builds the image, deploys Cloud Run, then
+deploys only Hosting target `dev-wwle`. GitHub Environment `Dev` needs the secret
+`SERVICE_ACCOUNT_JSON_KEY` (deployer key for `automation-dev-596d2` with Cloud Run Admin,
+Artifact Registry Admin, Service Account User, Firebase Hosting Admin).
+
+## First run
+
+Seed the starting quarter once (needs ADC and the two FIREBASE_* values exported):
+
+```bash
+GOOGLE_CLOUD_PROJECT=automation-dev-596d2 FIREBASE_DATABASE_URL=... FIREBASE_STORAGE_BUCKET=... \
+  npx tsx scripts/bootstrap-admin.ts --quarter 4 --year 2026
+```
+
+Brand images (logos, divider photos) are not in the code export: put them in `public/brand/`
+(see `scripts/brand-assets.txt`).
+
+## Local
+
+`npm ci && USE_MEMORY_DB=1 WWLE_Member_Password=x WWLE_Admin_Password=y WWLE_Session_Secret=<32+ chars> npm run dev`
+(file upload and AI need the real bucket and key).

@@ -1,0 +1,327 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * The Wonderful Company — TWC WW Quarterly Tracker
+ * Brand foundation per the WP non-branded style guide.
+ *   Wonderful Green PMS 375  #046A38
+ *   Black                    #000000
+ *   White                    #FFFFFF
+ * Typography: Avenir family (licensed) — substituted with Nunito Sans,
+ * weights 900/700/600/400/300 matching Black/Bold/Medium/Book/Light.
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-badge-foreground: var(--badge-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-timer-green: #22a447;
+  --color-timer-orange: #f28c18;
+  --color-timer-red: #e02424;
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-status-on-track: var(--status-on-track);
+  --color-status-complete: var(--status-complete);
+  --color-status-at-risk: var(--status-at-risk);
+  --color-status-stopped: var(--status-stopped);
+  --font-sans: "Nunito Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Nunito Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --radius: 0.5rem;
+  color-scheme: light;
+
+  /* Surfaces */
+  --background: oklch(1 0 0);                  /* #FFFFFF */
+  --foreground: oklch(0.18 0 0);               /* near-black for text */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0 0);
+
+  /* Brand: Wonderful Green PMS 375 = #046A38 */
+  --primary: oklch(0.66 0.18 132);
+  --primary-foreground: oklch(0.18 0 0);       /* black on green */
+  --badge-foreground: oklch(1 0 0);            /* white text on green badges */
+  --accent: oklch(0.66 0.18 132);              /* deeper green hover #64A70B */
+  --accent-foreground: oklch(1 0 0);
+
+  /* Neutrals — warm gray, very subtle */
+  --secondary: oklch(0.97 0.005 110);
+  --secondary-foreground: oklch(0.18 0 0);
+  --muted: oklch(0.96 0.005 110);
+  --muted-foreground: oklch(0.45 0.01 110);
+  --border: oklch(0.90 0.005 110);
+  --input: oklch(0.90 0.005 110);
+  --ring: oklch(0.66 0.18 132);                /* green focus ring */
+
+  /* Status (icons only) */
+  --status-on-track: oklch(0.66 0.18 132);     /* Wonderful green */
+  --status-complete: oklch(0.66 0.18 132);
+  --status-at-risk: oklch(0.52 0.14 245);      /* #1F6FB2 brand-safe blue */
+  --status-stopped: oklch(0.55 0.21 26);       /* #C8102E brand-safe red */
+
+  --destructive: oklch(0.55 0.21 26);
+  --destructive-foreground: oklch(1 0 0);
+
+  /* Charts — green-led palette */
+  --chart-1: oklch(0.66 0.18 132);
+  --chart-2: oklch(0.55 0.15 130);
+  --chart-3: oklch(0.52 0.14 245);
+  --chart-4: oklch(0.55 0.21 26);
+  --chart-5: oklch(0.45 0.01 110);
+
+  /* Sidebar (kept for shadcn compatibility) */
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.18 0 0);
+  --sidebar-primary: oklch(0.66 0.18 132);
+  --sidebar-primary-foreground: oklch(0.18 0 0);
+  --sidebar-accent: oklch(0.96 0.005 110);
+  --sidebar-accent-foreground: oklch(0.18 0 0);
+  --sidebar-border: oklch(0.90 0.005 110);
+  --sidebar-ring: oklch(0.66 0.18 132);
+
+  /* Brand gradients & shadows */
+  --gradient-hero: linear-gradient(180deg, #ffffff 0%, #f6fbef 100%);
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 1px 1px 0 rgb(0 0 0 / 0.02);
+  --shadow-elevated: 0 8px 24px -8px rgb(0 0 0 / 0.10);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.15 0 0);
+  --foreground: oklch(0.98 0 0);
+  --card: oklch(0.20 0 0);
+  --card-foreground: oklch(0.98 0 0);
+  --popover: oklch(0.20 0 0);
+  --popover-foreground: oklch(0.98 0 0);
+  --primary: oklch(0.66 0.18 132);
+  --primary-foreground: oklch(0.15 0 0);
+  --badge-foreground: oklch(1 0 0);
+  --secondary: oklch(0.25 0 0);
+  --secondary-foreground: oklch(0.98 0 0);
+  --muted: oklch(0.25 0 0);
+  --muted-foreground: oklch(0.70 0 0);
+  --accent: oklch(0.66 0.18 132);
+  --accent-foreground: oklch(0.15 0 0);
+  --destructive: oklch(0.65 0.20 26);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.66 0.18 132);
+  --status-on-track: oklch(0.66 0.18 132);
+  --status-complete: oklch(0.66 0.18 132);
+  --status-at-risk: oklch(0.62 0.14 245);
+  --status-stopped: oklch(0.65 0.20 26);
+  --chart-1: oklch(0.66 0.18 132);
+  --chart-2: oklch(0.55 0.15 130);
+  --chart-3: oklch(0.62 0.14 245);
+  --chart-4: oklch(0.65 0.20 26);
+  --chart-5: oklch(0.70 0 0);
+  --sidebar: oklch(0.20 0 0);
+  --sidebar-foreground: oklch(0.98 0 0);
+  --sidebar-primary: oklch(0.66 0.18 132);
+  --sidebar-primary-foreground: oklch(0.15 0 0);
+  --sidebar-accent: oklch(0.25 0 0);
+  --sidebar-accent-foreground: oklch(0.98 0 0);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.66 0.18 132);
+  --gradient-hero: linear-gradient(180deg, #1a1a1a 0%, #0f1407 100%);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer utilities {
+  .bg-hero-gradient { background: var(--gradient-hero); }
+  /* Home header band: TWC dark-to-light green fade with a soft glow. */
+  .bg-hero-brand {
+    background:
+      radial-gradient(ellipse at 30% 40%, rgb(255 255 255 / 0.08), transparent 60%),
+      linear-gradient(100deg, #046A38 0%, #0b7a3c 45%, #64A70B 100%);
+  }
+  .kicker.hero-brand-kicker, .kicker-lg.hero-brand-kicker { color: #c9e89a; }
+  .hero-brand-title { color: #ffffff; }
+  .shadow-card { box-shadow: var(--shadow-card); }
+  .shadow-elevated { box-shadow: var(--shadow-elevated); }
+  .kicker {
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+  .kicker-lg {
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+}
+
+/* Placeholder text for the WYSIWYG editor fields (contenteditable has none). */
+.rich-field:empty::before,
+.rich-field:has(> br:only-child)::before {
+  content: attr(data-placeholder);
+  color: var(--color-muted-foreground);
+  pointer-events: none;
+}
+
+/*
+ * Help page demos. Every piece runs on one shared 8s loop so the steps in a
+ * demo read in order; positions and delays are set with utility classes.
+ */
+@keyframes demo-cursor-move {
+  0%   { left: var(--cx1, 10%); top: var(--cy1, 80%); }
+  22%  { left: var(--cx2, 50%); top: var(--cy2, 50%); }
+  52%  { left: var(--cx2, 50%); top: var(--cy2, 50%); }
+  74%  { left: var(--cx3, 50%); top: var(--cy3, 50%); }
+  100% { left: var(--cx3, 50%); top: var(--cy3, 50%); }
+}
+@keyframes demo-pulse {
+  0%   { transform: scale(0.4); opacity: 0.9; }
+  8%   { transform: scale(1.7); opacity: 0; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes demo-fade-in-hold {
+  0%, 30%   { opacity: 0; transform: translateY(4px); }
+  38%, 94%  { opacity: 1; transform: translateY(0); }
+  100%      { opacity: 0; transform: translateY(4px); }
+}
+@keyframes demo-fade-out-hold {
+  0%, 28%  { opacity: 1; }
+  36%, 94% { opacity: 0; }
+  100%     { opacity: 1; }
+}
+@keyframes demo-highlight {
+  0%, 12%  { background-color: transparent; }
+  20%, 94% { background-color: color-mix(in oklab, var(--color-primary) 30%, transparent); }
+  100%     { background-color: transparent; }
+}
+@keyframes demo-pop-in {
+  0%, 22%   { opacity: 0; transform: scale(0.92); }
+  30%, 78%  { opacity: 1; transform: scale(1); }
+  92%, 100% { opacity: 0; transform: scale(0.92); }
+}
+@keyframes demo-typing {
+  0%, 12% { clip-path: inset(0 100% 0 0); }
+  55%     { clip-path: inset(0 0 0 0); }
+  100%    { clip-path: inset(0 0 0 0); }
+}
+@keyframes demo-drop {
+  0%   { opacity: 0; transform: translate(0, -14px); }
+  10%  { opacity: 1; transform: translate(0, -14px); }
+  28%  { opacity: 1; transform: translate(34px, 26px); }
+  34%, 100% { opacity: 0; transform: translate(34px, 26px); }
+}
+@keyframes demo-indent {
+  0%, 40%  { padding-left: 0; }
+  52%, 94% { padding-left: 1.5rem; }
+  100%     { padding-left: 0; }
+}
+@keyframes demo-switch-track {
+  0%, 62%  { background-color: var(--color-muted); }
+  70%, 96% { background-color: var(--color-primary); }
+  100%     { background-color: var(--color-muted); }
+}
+@keyframes demo-switch-knob {
+  0%, 62%  { transform: translateX(0); }
+  70%, 96% { transform: translateX(0.95rem); }
+  100%     { transform: translateX(0); }
+}
+@keyframes demo-red-text {
+  0%, 62%  { color: var(--color-foreground); }
+  70%, 96% { color: var(--color-status-stopped); }
+  100%     { color: var(--color-foreground); }
+}
+@keyframes demo-pick-row {
+  0%, 24%  { background-color: transparent; }
+  32%, 94% { background-color: color-mix(in oklab, var(--color-primary) 18%, transparent); }
+  100%     { background-color: transparent; }
+}
+
+@layer utilities {
+  .demo-cursor { animation: demo-cursor-move 8s ease-in-out infinite both; }
+  .demo-pulse { animation: demo-pulse 8s linear infinite both; }
+  .demo-show { animation: demo-fade-in-hold 8s ease-in-out infinite both; }
+  .demo-hide { animation: demo-fade-out-hold 8s ease-in-out infinite both; }
+  .demo-select { animation: demo-highlight 8s steps(1, end) infinite both; }
+  .demo-toolbar { animation: demo-pop-in 8s ease-out infinite both; }
+  .demo-calendar { animation: demo-pop-in 8s ease-out infinite both; }
+  .demo-typing { display: inline-block; animation: demo-typing 8s steps(30, end) infinite both; }
+  .demo-drop { animation: demo-drop 8s ease-in-out infinite both; }
+  .demo-indent { animation: demo-indent 8s ease-in-out infinite both; }
+  .demo-row { animation: demo-fade-in-hold 8s ease-out infinite both; }
+  .demo-pick { animation: demo-pick-row 8s steps(1, end) infinite both; }
+  .demo-switch { animation: demo-switch-track 8s ease-in-out infinite both; }
+  .demo-knob { animation: demo-switch-knob 8s ease-in-out infinite both; }
+  .demo-red { animation: demo-red-text 8s steps(1, end) infinite both; }
+}
+
+.demo-paused,
+.demo-paused * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-stage,
+  .demo-stage * {
+    animation: none !important;
+  }
+}

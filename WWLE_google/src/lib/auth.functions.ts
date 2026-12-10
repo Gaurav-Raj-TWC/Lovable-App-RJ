@@ -1,0 +1,56 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
+
+// Sign-in is the one server function that does NOT require a session.
+export const signIn = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        name: z.string().trim().min(1, "Enter your name").max(120),
+        password: z.string().min(1).max(200),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const {
+      roleForPassword,
+      createSessionToken,
+      checkAttemptAllowed,
+      recordFailedAttempt,
+      clearAttempts,
+    } = await import("@/integrations/firebase/session.server");
+
+    const ip =
+      getRequest()?.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const key = `${ip}`;
+    if (!checkAttemptAllowed(key)) {
+      throw new Error("Too many attempts. Try again in a few minutes.");
+    }
+
+    const role = await roleForPassword(data.password);
+    if (!role) {
+      recordFailedAttempt(key);
+      throw new Error("Invalid password.");
+    }
+    clearAttempts(key);
+
+    const session = await createSessionToken(data.name, role);
+
+    // Legacy admin checks in the data layer read the user_roles table. The id embeds
+    // the role, so a member identity can never match an admin row.
+    const { adminDb } = await import("@/integrations/firebase/admin.server");
+    const { error } = await adminDb()
+      .from("user_roles")
+      .upsert(
+        { user_id: session.sub, role: role === "admin" ? "admin" : "user" },
+        { onConflict: "user_id,role" },
+      );
+    if (error) throw new Error("Could not start your session. Try again.");
+
+    return {
+      token: session.token,
+      exp: session.exp,
+      user: { uid: session.sub, email: session.name, role },
+    };
+  });
