@@ -16,20 +16,56 @@ import process from "node:process";
 export type AiTask = "summary" | "title" | "intake" | "image";
 
 const DEFAULT_MODELS: Record<AiTask, string> = {
-  summary: "gemini-2.5-flash",
-  title: "gemini-2.5-flash",
-  intake: "gemini-2.5-flash",
-  image: "gemini-2.5-flash-image",
+  summary: "gemini-3.8-flash",
+  title: "gemini-3.8-flash",
+  intake: "gemini-3.8-flash",
+  image: "gemini-nano-banana-3",
 };
+
+// Used once, only when the primary model is rejected as unknown/unavailable
+// (404 / unsupported model), so a retired or not-yet-enabled model name does not
+// break the feature. Override with AI_MODEL_<TASK>_FALLBACK.
+const FALLBACK_MODELS: Record<AiTask, string> = {
+  summary: "gemini-3.5-flash-lite",
+  title: "gemini-3.5-flash-lite",
+  intake: "gemini-3.5-flash-lite",
+  image: "gemini-nano-banana-2.1",
+};
+
+/** True when the error means "this model is not usable" (not a transient/rate error). */
+function isModelUnavailable(e: unknown): boolean {
+  const status =
+    (e as { status?: number; code?: number })?.status ?? (e as { code?: number })?.code;
+  if (status === 404) return true;
+  const msg = String((e as { message?: string })?.message ?? e).toLowerCase();
+  return status === 400 && /model|not supported|unsupported|not found/.test(msg);
+}
+
+async function withModelFallback<T>(
+  primary: string,
+  fallback: string | undefined,
+  run: (model: string) => Promise<T>,
+): Promise<T> {
+  try {
+    return await run(primary);
+  } catch (e) {
+    if (!fallback || fallback === primary || !isModelUnavailable(e)) throw e;
+    console.warn(`[ai] model ${primary} unavailable, retrying with ${fallback}`);
+    return await run(fallback);
+  }
+}
 
 export interface AiConfig {
   model: (task: AiTask) => string;
+  fallback: (task: AiTask) => string;
 }
 
 /** Always returns a config: credentials are resolved at call time. */
 export function getAiConfig(): AiConfig {
   return {
     model: (task) => process.env[`AI_MODEL_${task.toUpperCase()}`] || DEFAULT_MODELS[task],
+    fallback: (task) =>
+      process.env[`AI_MODEL_${task.toUpperCase()}_FALLBACK`] || FALLBACK_MODELS[task],
   };
 }
 
@@ -126,13 +162,16 @@ export async function aiChat(
 ): Promise<Response> {
   try {
     const { system, contents } = await toGemini(body.messages);
-    const res = await (
-      await genai()
-    ).models.generateContent({
-      model: body.model,
-      contents,
-      config: system ? { systemInstruction: system } : undefined,
-    });
+    const fallback = (["summary", "title", "intake"] as AiTask[])
+      .map((t) => (ai.model(t) === body.model ? ai.fallback(t) : undefined))
+      .find(Boolean);
+    const res = await withModelFallback(body.model, fallback, async (model) =>
+      (await genai()).models.generateContent({
+        model,
+        contents,
+        config: system ? { systemInstruction: system } : undefined,
+      }),
+    );
     const text = res.text ?? "";
     return Response.json({ choices: [{ message: { content: text } }] });
   } catch (e) {
@@ -149,13 +188,13 @@ export async function aiImageStream(ai: AiConfig, content: ContentPart[]): Promi
   let b64 = "";
   try {
     const { contents } = await toGemini([{ role: "user", content }]);
-    const res = await (
-      await genai()
-    ).models.generateContent({
-      model,
-      contents,
-      config: { responseModalities: ["TEXT", "IMAGE"] },
-    });
+    const res = await withModelFallback(model, ai.fallback("image"), async (m) =>
+      (await genai()).models.generateContent({
+        model: m,
+        contents,
+        config: { responseModalities: ["TEXT", "IMAGE"] },
+      }),
+    );
     const parts = (res.candidates?.[0]?.content?.parts ?? []) as GeminiPart[];
     b64 = parts.find((p) => p.inlineData?.data)?.inlineData?.data ?? "";
   } catch (e) {
