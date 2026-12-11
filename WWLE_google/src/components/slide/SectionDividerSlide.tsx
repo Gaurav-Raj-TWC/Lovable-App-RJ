@@ -42,7 +42,7 @@ export function SectionDividerSlide({ sectionName, quarter }: Props) {
         width: 1920,
         height: 1080,
         fontFamily: "var(--font-sans)",
-        backgroundImage: `url(${background})`,
+        backgroundImage: `url("${background}")`,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
