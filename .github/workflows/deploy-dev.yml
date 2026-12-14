@@ -53,19 +53,8 @@ jobs:
         working-directory: WWLE_google
         env:
           IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT }}/${{ env.AR_REPO }}/app
-          # Public Firebase web config for Microsoft SSO (not secret; same Dev Firebase web
-          # app that the TWC-App-Status tracker uses). No GitHub secrets are needed for it.
-          VITE_FIREBASE_API_KEY: AIzaSyD-XTTpZSiLuBS6rKownqsXW_JWOyCMhNE
-          VITE_FIREBASE_AUTH_DOMAIN: automation-dev-596d2.firebaseapp.com
-          VITE_FIREBASE_PROJECT_ID: automation-dev-596d2
-          VITE_FIREBASE_APP_ID: 1:1066723733091:web:b599b1595ca645c8559256
         run: |
-          docker build \
-            --build-arg VITE_FIREBASE_API_KEY="$VITE_FIREBASE_API_KEY" \
-            --build-arg VITE_FIREBASE_AUTH_DOMAIN="$VITE_FIREBASE_AUTH_DOMAIN" \
-            --build-arg VITE_FIREBASE_PROJECT_ID="$VITE_FIREBASE_PROJECT_ID" \
-            --build-arg VITE_FIREBASE_APP_ID="$VITE_FIREBASE_APP_ID" \
-            -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
+          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:latest"
 

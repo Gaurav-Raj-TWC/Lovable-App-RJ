@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { currentUser, saveSession } from "@/integrations/firebase/client";
 import { signIn, signInWithSso } from "@/lib/auth.functions";
-import { microsoftIdToken, ssoConfigured, SsoCancelled } from "@/integrations/firebase/ssoBrowser";
+import { loadSsoConfig, microsoftIdToken, SsoCancelled } from "@/integrations/firebase/ssoBrowser";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -23,6 +23,12 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // The Microsoft button appears once Hosting's Firebase web config has loaded.
+  const [ssoConfigured, setSsoConfigured] = useState(false);
+
+  useEffect(() => {
+    void loadSsoConfig().then((c) => setSsoConfigured(Boolean(c)));
+  }, []);
 
   useEffect(() => {
     void currentUser().then((user) => {

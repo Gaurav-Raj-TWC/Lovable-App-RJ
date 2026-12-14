@@ -54,10 +54,11 @@ the `microsoft.com` provider and an approved e-mail domain, then issues the app'
 session. The Firebase project is shared, so the provider + domain checks are what gate access.
 
 Setup:
-- No GitHub secrets or Secret Manager entries are needed for SSO. The Firebase web config
-  (API key, auth domain, project id, app id) is public and set in `.github/workflows/deploy-dev.yml`,
-  the same way as the TWC-App-Status tracker. ID tokens are verified with the Cloud Run runtime
-  service account (no key). The Microsoft provider is already enabled for the project.
+- No GitHub secrets, Secret Manager entries or config values in the workflow are needed for SSO.
+  The public Firebase web config is read by the login page at runtime from Firebase Hosting
+  (`/__/firebase/init.json`); the Microsoft button appears once it loads. ID tokens are verified
+  server-side with the Cloud Run runtime service account (no key). The Microsoft provider is
+  already enabled for the project.
 - **Firebase Console > Authentication > Settings > Authorized domains**: add
   `dev-wwle-initiatives.web.app` (one-time, shared project setting).
 - Access rules live in the workflow's "Deploy to Cloud Run" step (`SSO_ALLOWED_DOMAINS`,
