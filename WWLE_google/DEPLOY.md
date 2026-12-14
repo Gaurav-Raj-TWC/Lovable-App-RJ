@@ -45,3 +45,25 @@ built-in brand-green gradients and the favicon is an inline SVG, so no other ima
 
 `npm ci && USE_MEMORY_DB=1 WWLE_Member_Password=x WWLE_Admin_Password=y WWLE_Session_Secret=<32+ chars> npm run dev`
 (file upload and AI need the real bucket and key).
+
+## Microsoft SSO (same pattern as the Wonderful AI website)
+
+Login page = "Sign in with Microsoft" (Firebase Auth popup) **and** the shared passwords.
+The browser gets a Firebase ID token; the server verifies it with firebase-admin, requires
+the `microsoft.com` provider and an approved e-mail domain, then issues the app's own
+session. The Firebase project is shared, so the provider + domain checks are what gate access.
+
+Setup:
+- No GitHub secrets or Secret Manager entries are needed for SSO. The Firebase web config
+  (API key, auth domain, project id, app id) is public and set in `.github/workflows/deploy-dev.yml`,
+  the same way as the TWC-App-Status tracker. ID tokens are verified with the Cloud Run runtime
+  service account (no key). The Microsoft provider is already enabled for the project.
+- **Firebase Console > Authentication > Settings > Authorized domains**: add
+  `dev-wwle-initiatives.web.app` (one-time, shared project setting).
+- Access rules live in the workflow's "Deploy to Cloud Run" step (`SSO_ALLOWED_DOMAINS`,
+  `SSO_ADMIN_EMAILS`, lists separated by `;`). Defaults: wonderful.com, wonderful.com.mx,
+  wonderful.company, wonderful.net; SSO users are members unless listed in `SSO_ADMIN_EMAILS`
+  (currently satya.k, lohitha.veerapaneni, gaurav.raj, dushan.garg, robert.booth, nikhil.naga;
+  the admin password still works).
+
+SSO users appear as their e-mail in "last updated by".

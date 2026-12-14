@@ -53,8 +53,19 @@ jobs:
         working-directory: WWLE_google
         env:
           IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT }}/${{ env.AR_REPO }}/app
+          # Public Firebase web config for Microsoft SSO (not secret; same Dev Firebase web
+          # app that the TWC-App-Status tracker uses). No GitHub secrets are needed for it.
+          VITE_FIREBASE_API_KEY: AIzaSyD-XTTpZSiLuBS6rKownqsXW_JWOyCMhNE
+          VITE_FIREBASE_AUTH_DOMAIN: automation-dev-596d2.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: automation-dev-596d2
+          VITE_FIREBASE_APP_ID: 1:1066723733091:web:b599b1595ca645c8559256
         run: |
-          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
+          docker build \
+            --build-arg VITE_FIREBASE_API_KEY="$VITE_FIREBASE_API_KEY" \
+            --build-arg VITE_FIREBASE_AUTH_DOMAIN="$VITE_FIREBASE_AUTH_DOMAIN" \
+            --build-arg VITE_FIREBASE_PROJECT_ID="$VITE_FIREBASE_PROJECT_ID" \
+            --build-arg VITE_FIREBASE_APP_ID="$VITE_FIREBASE_APP_ID" \
+            -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:latest"
 
@@ -65,7 +76,17 @@ jobs:
       # max-instances=1: the RTDB data layer serializes transactions inside one process,
       # so a single instance keeps quarter lock/revert consistent.
       - name: Deploy to Cloud Run
+        env:
+          # Microsoft SSO access rules (plain config, lists separated by ';').
+          # Empty domains = defaults: allowed domains wonderful.com / .com.mx / .company / .net,
+          # and the six listed people are SSO admins (everyone else is a member; the admin
+          # password still works).
+          SSO_ALLOWED_DOMAINS: ''
+          SSO_ADMIN_EMAILS: 'satya.k@wonderful.com;lohitha.veerapaneni@wonderful.com;gaurav.raj@wonderful.com;dushan.garg@wonderful.com;robert.booth@wonderful.com;nikhil.naga@wonderful.com'
         run: |
+          ENV_VARS="GOOGLE_CLOUD_PROJECT=${{ env.GCP_PROJECT }}"
+          if [ -n "$SSO_ALLOWED_DOMAINS" ]; then ENV_VARS="$ENV_VARS,SSO_ALLOWED_DOMAINS=$SSO_ALLOWED_DOMAINS"; fi
+          if [ -n "$SSO_ADMIN_EMAILS" ]; then ENV_VARS="$ENV_VARS,SSO_ADMIN_EMAILS=$SSO_ADMIN_EMAILS"; fi
           gcloud run deploy ${{ env.SERVICE }} \
             --project=${{ env.GCP_PROJECT }} \
             --region=${{ env.REGION }} \
@@ -80,7 +101,7 @@ jobs:
             --max-instances=1 \
             --timeout=300 \
             --set-secrets="AR_LLM_KEY=AR_LLM_KEY:latest,WWLE_Member_Password=WWLE_Member_Password:latest,WWLE_Admin_Password=WWLE_Admin_Password:latest,WWLE_Session_Secret=WWLE_Session_Secret:latest,FIREBASE_DATABASE_URL=FIREBASE_DATABASE_URL:latest,FIREBASE_STORAGE_BUCKET=FIREBASE_STORAGE_BUCKET:latest" \
-            --set-env-vars="GOOGLE_CLOUD_PROJECT=${{ env.GCP_PROJECT }}"
+            --set-env-vars="$ENV_VARS"
 
       - name: Report service URL
         run: |

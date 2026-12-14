@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { currentUser, saveSession } from "@/integrations/firebase/client";
-import { signIn } from "@/lib/auth.functions";
+import { signIn, signInWithSso } from "@/lib/auth.functions";
+import { microsoftIdToken, ssoConfigured, SsoCancelled } from "@/integrations/firebase/ssoBrowser";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -28,6 +29,22 @@ function AuthPage() {
       if (user) navigate({ to: "/" });
     });
   }, [navigate]);
+
+  const handleMicrosoft = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const idToken = await microsoftIdToken();
+      const res = await signInWithSso({ data: { idToken } });
+      saveSession({ token: res.token, exp: res.exp, user: res.user });
+      navigate({ to: "/" });
+    } catch (err) {
+      if (err instanceof SsoCancelled) return;
+      toast.error(err instanceof Error && err.message ? err.message : "Microsoft sign-in failed");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,10 +74,36 @@ function AuthPage() {
             Sign in to continue
           </h1>
           <p className="mt-2 text-center text-sm text-muted-foreground">
-            Enter your name and the access password you were given.
+            {ssoConfigured
+              ? "Sign in with your Microsoft work account, or use the access password you were given."
+              : "Enter your name and the access password you were given."}
           </p>
 
-          <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
+          {ssoConfigured && (
+            <>
+              <button
+                type="button"
+                onClick={handleMicrosoft}
+                disabled={busy}
+                className="mt-8 flex w-full items-center justify-center gap-3 rounded-md border border-input bg-background px-4 py-2.5 text-sm font-bold text-foreground transition hover:bg-muted disabled:opacity-60"
+              >
+                <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true">
+                  <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+                  <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+                  <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+                  <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+                </svg>
+                {busy ? "Please wait…" : "Sign in with Microsoft"}
+              </button>
+              <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                or use the access password
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            </>
+          )}
+
+          <form className={ssoConfigured ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Your name
