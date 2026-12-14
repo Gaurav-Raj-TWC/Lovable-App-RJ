@@ -14,7 +14,10 @@ export function extensionFor(file: File): string | null {
 export async function uploadIntakeFile(userId: string, file: File): Promise<string> {
   const extension = extensionFor(file);
   if (!extension) throw new Error("Only PNG, JPG or WebP images can be uploaded.");
-  const path = `intake/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+  // The user id is "<role>:<name>" (or an email), and the server only accepts
+  // letters, digits, dots, dashes and underscores in a storage path.
+  const safeUser = userId.replace(/[^A-Za-z0-9._-]/g, "_") || "user";
+  const path = `intake/${safeUser}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
   await uploadFile(INTAKE_FOLDER, path, file);
   return path;
 }
