@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireAuth } from "@/integrations/firebase/auth-middleware";
 import { z } from "zod";
 import { failSafely } from "@/lib/serverErrors";
+import { ensureAppState } from "@/lib/ensureAppState";
 import { quarterLabel } from "@/lib/quarterSnapshot";
 
 const LABEL_MISMATCH = "The typed quarter label does not match the quarter being reverted to.";
@@ -38,13 +39,7 @@ export const revertToQuarter = createServerFn({ method: "POST" })
       throw new Error(LABEL_MISMATCH);
     }
 
-    const { data: state, error: sErr } = await db
-      .from("app_state")
-      .select("current_quarter, current_year")
-      .eq("id", true)
-      .maybeSingle();
-    if (sErr) failSafely("revertQuarter", sErr);
-    if (!state) throw new Error("App state not found.");
+    const state = await ensureAppState(db);
 
     // Safety copy first: everything live right now, so the revert can be undone.
     const draftId = await savePreRevertDraft(
@@ -151,13 +146,7 @@ export const restoreQuarterDraft = createServerFn({ method: "POST" })
       throw new Error(LABEL_MISMATCH);
     }
 
-    const { data: state, error: sErr } = await db
-      .from("app_state")
-      .select("current_quarter, current_year")
-      .eq("id", true)
-      .maybeSingle();
-    if (sErr) failSafely("revertQuarter", sErr);
-    if (!state) throw new Error("App state not found.");
+    const state = await ensureAppState(db);
 
     // Capture what is live now so restoring a draft is also undoable.
     await savePreRevertDraft(db, userId, state.current_quarter, state.current_year);

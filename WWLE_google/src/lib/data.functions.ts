@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { assertAdminContext, requireAuth } from "@/integrations/firebase/auth-middleware";
 import { failSafely } from "@/lib/serverErrors";
+import { ensureAppState } from "@/lib/ensureAppState";
 import { referencedPaths } from "@/lib/kpi-image-override";
 
 // ---- access -----------------------------------------------------------------
@@ -49,6 +50,8 @@ export const updateAppSettings = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     assertAdminContext(context);
+    // An update on a missing record would silently do nothing.
+    await ensureAppState(context.db);
     const { error } = await context.db.from("app_state").update(data).eq("id", true);
     if (error) failSafely("appState", error);
     return { ok: true };

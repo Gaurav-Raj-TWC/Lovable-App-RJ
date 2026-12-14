@@ -31,7 +31,9 @@ Artifact Registry Admin, Service Account User, Firebase Hosting Admin).
 
 ## First run
 
-Seed the starting quarter once (needs ADC and the two FIREBASE_* values exported):
+Seeding is optional. If the app-state record is missing, the first publish, lock, revert or
+settings change creates it (Q1 of the current year). To set a specific starting quarter instead,
+seed it once (needs ADC and the two FIREBASE_* values exported):
 
 ```bash
 GOOGLE_CLOUD_PROJECT=automation-dev-596d2 FIREBASE_DATABASE_URL=... FIREBASE_STORAGE_BUCKET=... \

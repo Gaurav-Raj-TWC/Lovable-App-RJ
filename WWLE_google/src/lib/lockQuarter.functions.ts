@@ -3,6 +3,7 @@ import { requireAuth } from "@/integrations/firebase/auth-middleware";
 import { z } from "zod";
 import { nextQuarter } from "@/lib/quarter";
 import { failSafely } from "@/lib/serverErrors";
+import { ensureAppState } from "@/lib/ensureAppState";
 
 export const lockAndAdvanceQuarter = createServerFn({ method: "POST" })
   .middleware([requireAuth])
@@ -23,13 +24,7 @@ export const lockAndAdvanceQuarter = createServerFn({ method: "POST" })
     if (roleErr) failSafely("lockQuarter", roleErr);
     if (!roleRow) throw new Error("Forbidden: admin role required.");
 
-    const { data: state, error: stateErr } = await db
-      .from("app_state")
-      .select("current_quarter, current_year")
-      .eq("id", true)
-      .maybeSingle();
-    if (stateErr) failSafely("lockQuarter", stateErr);
-    if (!state) throw new Error("App state not found.");
+    const state = await ensureAppState(db);
 
     const currentQuarter = state.current_quarter;
     const currentYear = state.current_year;

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "@/integrations/firebase/auth-middleware";
 import { failSafely } from "@/lib/serverErrors";
 import type { Db } from "@/integrations/firebase/db";
+import { ensureAppState } from "@/lib/ensureAppState";
 import type { Database, Json } from "@/integrations/firebase/types";
 
 type DbClient = Db;
@@ -210,13 +211,7 @@ export const publishDraftYear = createServerFn({ method: "POST" })
     if (firstPublish) {
       const { captureLiveSnapshot } = await import("@/lib/quarterRestore.server");
 
-      const { data: state, error: stateErr } = await db
-        .from("app_state")
-        .select("current_quarter, current_year")
-        .eq("id", true)
-        .maybeSingle();
-      if (stateErr) failSafely("initiativeDrafts", stateErr);
-      if (!state) throw new Error("App state not found.");
+      const state = await ensureAppState(db);
 
       // Safety copy of everything live, so the previous year can be restored.
       const snapshot = await captureLiveSnapshot(
