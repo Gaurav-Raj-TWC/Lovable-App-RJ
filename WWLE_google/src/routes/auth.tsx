@@ -103,7 +103,7 @@ function AuthPage() {
         <div className="grid overflow-hidden rounded-xl border border-border bg-card shadow-elevated md:grid-cols-2">
           {/* Left: brand + Microsoft */}
           <div className="flex flex-col justify-center border-b border-border p-8 md:border-b-0 md:border-r">
-            <BrandLogo variant="stacked" height={56} />
+            <BrandLogo variant="stacked" height={56} className="self-start" />
             <p className="kicker mt-8">WW Quarterly Tracker</p>
             <h1 className="mt-2 text-2xl font-black tracking-tight text-foreground">
               Sign in to continue
