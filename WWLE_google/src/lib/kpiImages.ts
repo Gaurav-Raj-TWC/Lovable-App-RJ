@@ -96,3 +96,19 @@ export function dataUrlToBlob(dataUrl: string): Blob {
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return new Blob([bytes], { type: mime });
 }
+
+/** Clean up only staging uploads that no live initiative or locked quarter uses. */
+export async function removeUnusedKpiFiles(paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  try {
+    const [rows, locked] = await Promise.all([fetchAllKpiImages(), listLockedKpiPaths()]);
+    const used = new Set([
+      ...locked,
+      ...rows.flatMap((row) => [row.original_url, row.stylized_url]).filter(Boolean),
+    ]);
+    await removeKpiFiles(paths.filter((path) => !used.has(path)));
+  } catch (error) {
+    // Retain files if references cannot be checked, including an uncertain save outcome.
+    console.error("Could not verify staging image cleanup", error);
+  }
+}

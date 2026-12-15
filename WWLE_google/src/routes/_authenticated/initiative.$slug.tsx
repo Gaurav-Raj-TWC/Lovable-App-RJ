@@ -1,4 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { KpiImageDraftContext } from "@/lib/kpi-image-draft";
+import { removeUnusedKpiFiles, type KpiImageRow } from "@/lib/kpiImages";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { StatusIcon, StatusPicker, type Status } from "@/components/status/StatusIcon";
@@ -124,6 +126,28 @@ function EditorPage() {
   const [draft, setDraft] = useState<Initiative | null>(null);
   const [resultDraft, setResultDraft] = useState<ResultRow[] | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageDrafts, setImageDrafts] = useState<Record<string, KpiImageRow | null>>({});
+  const [imageBusy, setImageBusy] = useState(false);
+  const uploadedImages = useRef(new Set<string>());
+  const editSession = useRef(false);
+  const cleanupImages = () => {
+    const paths = [...uploadedImages.current];
+    uploadedImages.current.clear();
+    void removeUnusedKpiFiles(paths);
+  };
+  useEffect(
+    () => () => {
+      editSession.current = false;
+      const paths = [...uploadedImages.current];
+      uploadedImages.current.clear();
+      void removeUnusedKpiFiles(paths);
+    },
+    [],
+  );
+  const trackImage = (path: string) => {
+    if (editSession.current) uploadedImages.current.add(path);
+    else void removeUnusedKpiFiles([path]);
+  };
   const { isAdmin } = useCurrentUser();
   /** Bumped to remount the preview slide, which re-reads the stored KPI image. */
   const [previewKey, setPreviewKey] = useState(0);
@@ -143,17 +167,16 @@ function EditorPage() {
 
   const view = isEditing && draft ? draft : initiative;
 
-  const isDirty = !!draft && !!initiative && JSON.stringify(draft) !== JSON.stringify(initiative);
-
-  useEffect(() => {
-    if (!isEditing || !isDirty) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [isEditing, isDirty]);
+  const isDirty =
+    Object.keys(imageDrafts).length > 0 ||
+    (!!draft && !!initiative && JSON.stringify(draft) !== JSON.stringify(initiative));
+  useBlocker({
+    shouldBlockFn: () =>
+      isEditing &&
+      (isDirty || imageBusy || isSaving) &&
+      !window.confirm("Leave this page and discard unsaved initiative and image changes?"),
+    enableBeforeUnload: isEditing && (isDirty || imageBusy || isSaving),
+  });
 
   if (!initiative) {
     return (
@@ -274,6 +297,8 @@ function EditorPage() {
     setResultRows(resultRows.map((r, i) => (i === idx ? { ...r, level } : r)));
 
   const beginEdit = () => {
+    editSession.current = true;
+    setImageDrafts({});
     setDraft(structuredClone(initiative));
     setResultDraft(
       parseResultBullets(initiative.currentResults).map((b) => ({
@@ -285,22 +310,36 @@ function EditorPage() {
     setIsEditing(true);
   };
   const cancelEdit = () => {
+    if (imageBusy || isSaving) return;
     if (isDirty && !window.confirm("Discard unsaved changes?")) return;
+    editSession.current = false;
+    cleanupImages();
+    setImageDrafts({});
     setDraft(null);
     setResultDraft(null);
     setIsEditing(false);
   };
   const saveEdit = async () => {
+    if (imageBusy || isSaving) return;
     if (!draft) {
       setIsEditing(false);
       return;
     }
     setIsSaving(true);
     try {
-      await saveInitiativeContent({
-        ...draft,
-        currentResults: serializeResultBullets(parseResultBullets(draft.currentResults)),
-      });
+      await saveInitiativeContent(
+        {
+          ...draft,
+          currentResults: serializeResultBullets(parseResultBullets(draft.currentResults)),
+        },
+        Object.entries(imageDrafts).map(([key, row]) => ({
+          kpiId: key.slice(slug.length + 1),
+          row,
+        })),
+      );
+      editSession.current = false;
+      cleanupImages();
+      setImageDrafts({});
       setDraft(null);
       setResultDraft(null);
       setIsEditing(false);
@@ -317,14 +356,14 @@ function EditorPage() {
       <div className="flex items-center gap-2">
         <button
           onClick={cancelEdit}
-          disabled={isSaving}
+          disabled={isSaving || imageBusy}
           className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-semibold text-foreground hover:bg-muted"
         >
           <X size={14} /> Cancel
         </button>
         <button
           onClick={() => void saveEdit()}
-          disabled={isSaving}
+          disabled={isSaving || imageBusy}
           className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
         >
           <Save size={14} /> {isSaving ? "Saving…" : "Save"}
@@ -343,428 +382,482 @@ function EditorPage() {
   const v = view!;
 
   return (
-    <div className="min-h-screen bg-background" lang="en">
-      <AppHeader />
+    <KpiImageDraftContext.Provider value={imageDrafts}>
+      <div className="min-h-screen bg-background" lang="en">
+        <AppHeader />
 
-      <div className="mx-auto max-w-[1100px] px-4 py-6 sm:px-6 sm:py-10">
-        <div className="flex items-center justify-between">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+        <div className="mx-auto max-w-[1100px] px-4 py-6 sm:px-6 sm:py-10">
+          <div className="flex items-center justify-between">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft size={14} /> Back to dashboard
+            </Link>
+            <div className="flex items-center gap-2">
+              <HelpHint topic="edit-mode" label="How editing works" />
+              <EditToggle />
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+            <div className="min-w-0 flex-1">
+              <p className="kicker-lg">
+                {cat?.name} ·{" "}
+                {isEditing && isAdmin ? (
+                  <SubgroupPicker
+                    category={v.category}
+                    value={v.subgroup}
+                    onChange={(next) => patchDraft({ subgroup: next })}
+                  />
+                ) : (
+                  v.subgroup
+                )}{" "}
+                · #{v.codeNumber}
+              </p>
+              {isEditing && isAdmin && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Changing the subgroup changes this initiative&apos;s code and where it appears on
+                  the dashboard and in the presentation.
+                </p>
+              )}
+              <AutoTextarea
+                value={v.title}
+                onChange={(val) => patchDraft({ title: val })}
+                disabled={!isEditing}
+                className="mt-1 block w-full min-w-0 resize-none overflow-hidden bg-transparent text-2xl font-black leading-tight tracking-tight text-foreground outline-none focus:bg-muted focus:px-2 focus:py-1 focus:rounded-md disabled:cursor-default sm:text-3xl"
+              />
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+                  <span className="shrink-0 text-muted-foreground">Leader:</span>
+                  <LeaderInput
+                    value={v.leader}
+                    onChange={(val) => patchDraft({ leader: val })}
+                    disabled={!isEditing}
+                  />
+                </div>
+                <span className="basis-full text-xs text-muted-foreground sm:ml-3 sm:basis-auto">
+                  Last updated {initiative.updatedAt} by {initiative.updatedBy}
+                </span>
+              </div>
+            </div>
+
+            <div className="w-full shrink-0 overflow-x-auto rounded-lg border border-border bg-card p-4 sm:w-auto">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Overall Status
+              </p>
+              <StatusPicker
+                value={v.overallStatus}
+                onChange={(s) => isEditing && patchDraft({ overallStatus: s })}
+              />
+            </div>
+          </div>
+
+          {/* Background */}
+          <SectionCard title="Background" helpTopic="formatting">
+            <RichTextField
+              value={v.background}
+              onChange={(val) => patchDraft({ background: val })}
+              disabled={!isEditing}
+              multiline
+              placeholder="Why this initiative exists and the context behind it…"
+              className="min-h-20 border-input bg-background p-3"
+            />
+          </SectionCard>
+
+          {/* Goal Statement */}
+          <SectionCard title="Goal Statement" helpTopic="formatting">
+            <RichTextField
+              value={v.goal}
+              onChange={(val) => patchDraft({ goal: val })}
+              disabled={!isEditing}
+              multiline
+              placeholder="The measurable outcome this initiative will deliver…"
+              className="min-h-20 border-input bg-background p-3"
+            />
+          </SectionCard>
+
+          {/* Methods */}
+          <SectionCard
+            title="Methods"
+            helpTopic="methods"
+            onAdd={isEditing ? addMethod : undefined}
           >
-            <ArrowLeft size={14} /> Back to dashboard
-          </Link>
-          <div className="flex items-center gap-2">
-            <HelpHint topic="edit-mode" label="How editing works" />
+            <div className="-mx-2 overflow-x-auto px-2">
+              <table className="w-full min-w-[900px] table-fixed text-sm lg:min-w-0">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
+                    <th className="w-8 py-2">#</th>
+                    <th className="py-2">Description</th>
+                    <th className="w-24 py-2">Control Item</th>
+                    <th className="w-24 py-2">Owner</th>
+                    <th className="w-28 py-2">Timing</th>
+                    <th className="w-24 py-2">Supporting Team</th>
+                    <th className="w-24 py-2">Sign Offs</th>
+
+                    {isEditing && <th className="w-20 py-2 text-center">Delayed</th>}
+                    <th className="w-20 py-2">Status</th>
+                    <th className="w-10 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {v.methods.map((m, idx) => (
+                    <tr key={m.id} className="border-b border-border last:border-0">
+                      <td className="py-2 pr-2 align-top text-sm tabular-nums text-muted-foreground">
+                        {idx + 1}
+                      </td>
+                      <td className="min-w-0 py-2 pr-2 align-top">
+                        <RichTextField
+                          value={m.description}
+                          onChange={(v) => updateMethod(idx, { description: v })}
+                          placeholder="What is being done…"
+                          className="break-words [overflow-wrap:anywhere]"
+                          disabled={!isEditing}
+                        />
+                      </td>
+                      <td className="py-2 pr-2 align-top">
+                        <WrapCellInput
+                          value={m.controlItem ?? ""}
+                          onChange={(v) => updateMethod(idx, { controlItem: v })}
+                          placeholder="Control item"
+                          disabled={!isEditing}
+                        />
+                      </td>
+                      <td className="py-2 pr-2 align-top">
+                        <WrapCellInput
+                          value={m.owner}
+                          onChange={(v) => updateMethod(idx, { owner: v })}
+                          placeholder="Owner"
+                          disabled={!isEditing}
+                        />
+                      </td>
+                      <td className="py-2 pr-2 align-top">
+                        <TimingField
+                          value={m.timing}
+                          onChange={(v) => updateMethod(idx, { timing: v })}
+                          disabled={!isEditing}
+                          alert={m.timingAlert === true}
+                        />
+                      </td>
+                      <td className="py-2 pr-2 align-top">
+                        <WrapCellInput
+                          value={m.supportingMembers ?? ""}
+                          onChange={(v) => updateMethod(idx, { supportingMembers: v })}
+                          placeholder="Supporting team"
+                          disabled={!isEditing}
+                        />
+                      </td>
+                      <td className="py-2 pr-2 align-top">
+                        <WrapCellInput
+                          value={m.signOffs ?? ""}
+                          onChange={(v) => updateMethod(idx, { signOffs: v })}
+                          placeholder="Sign offs"
+                          disabled={!isEditing}
+                        />
+                      </td>
+
+                      {isEditing && (
+                        <td className="py-2 pr-2 text-center">
+                          <TimingAlertToggle
+                            active={m.timingAlert === true}
+                            onToggle={() =>
+                              updateMethod(idx, { timingAlert: !(m.timingAlert === true) })
+                            }
+                          />
+                        </td>
+                      )}
+
+                      <td className="py-2 pr-2 align-top">
+                        <CompactStatus
+                          value={m.status}
+                          onChange={(s) => updateMethod(idx, { status: s })}
+                          disabled={!isEditing}
+                          grid
+                        />
+                      </td>
+                      <td className="py-2 text-right">
+                        {isEditing && (
+                          <button
+                            onClick={() => removeMethod(idx)}
+                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </SectionCard>
+
+          {/* Next Actions */}
+          <SectionCard
+            title="Next Actions"
+            helpTopic="next-actions"
+            onAdd={isEditing ? addAction : undefined}
+          >
+            <div className="-mx-2 overflow-x-auto px-2">
+              <table className="w-full min-w-[900px] table-fixed text-sm lg:min-w-0">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
+                    <th className="w-8 py-2">#</th>
+                    <th className="py-2">Description</th>
+                    <th className="w-28 py-2">Owner</th>
+                    <th className="w-32 py-2">Timing</th>
+                    {isEditing && <th className="w-20 py-2 text-center">Delayed</th>}
+                    <th className="w-40 py-2">Status</th>
+                    <th className="w-10 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {v.nextActions.map((n, idx) => (
+                    <tr key={n.id} className="border-b border-border last:border-0">
+                      <td className="py-2 pr-2 align-top text-sm tabular-nums text-muted-foreground">
+                        {idx + 1}
+                      </td>
+                      <td className="min-w-0 py-2 pr-2">
+                        <RichTextField
+                          value={n.description}
+                          onChange={(v) => updateAction(idx, { description: v })}
+                          placeholder="What's next…"
+                          className="break-words [overflow-wrap:anywhere]"
+                          disabled={!isEditing}
+                        />
+                      </td>
+                      <td className="py-2 pr-2">
+                        <CellInput
+                          value={n.owner}
+                          onChange={(v) => updateAction(idx, { owner: v })}
+                          disabled={!isEditing}
+                        />
+                      </td>
+                      <td className="py-2 pr-2">
+                        <TimingField
+                          value={n.due}
+                          onChange={(v) => updateAction(idx, { due: v })}
+                          disabled={!isEditing}
+                          alert={n.timingAlert === true}
+                        />
+                      </td>
+                      {isEditing && (
+                        <td className="py-2 pr-2 text-center">
+                          <TimingAlertToggle
+                            active={n.timingAlert === true}
+                            onToggle={() =>
+                              updateAction(idx, { timingAlert: !(n.timingAlert === true) })
+                            }
+                          />
+                        </td>
+                      )}
+
+                      <td className="py-2 pr-2">
+                        <CompactStatus
+                          value={n.status ?? "on_track"}
+                          onChange={(s) => updateAction(idx, { status: s })}
+                          disabled={!isEditing}
+                        />
+                      </td>
+                      <td className="py-2 text-right">
+                        {isEditing && (
+                          <button
+                            onClick={() => removeAction(idx)}
+                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </SectionCard>
+
+          {/* Current Results */}
+          <SectionCard
+            title="Current Results"
+            helpTopic="current-results"
+            onAdd={isEditing ? addResult : undefined}
+          >
+            <ul className="space-y-1">
+              {resultRows.length === 0 && (
+                <li className="text-sm text-muted-foreground">
+                  No results yet{isEditing ? " — use “Add row” to add one." : "."}
+                </li>
+              )}
+              {resultRows.map((row, idx) => (
+                <li
+                  key={row.id}
+                  className={`flex items-start gap-2 ${row.level === 1 ? "pl-8" : ""}`}
+                >
+                  {row.level === 1 ? (
+                    <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full border-2 border-primary" />
+                  ) : (
+                    <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <RichTextField
+                      value={row.text}
+                      onChange={(val) => updateResult(idx, val)}
+                      placeholder="A result achieved this quarter…"
+                      disabled={!isEditing}
+                      onTab={(shift) => {
+                        if (shift) setResultLevel(idx, 0);
+                        else if (idx > 0) setResultLevel(idx, 1);
+                      }}
+                    />
+                  </div>
+                  {isEditing && (
+                    <span className="flex items-center gap-1">
+                      <button
+                        onClick={() => setResultLevel(idx, 1)}
+                        disabled={idx === 0 || row.level === 1}
+                        className="mt-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
+                        title="Make sub-bullet (Tab)"
+                        aria-label="Make sub-bullet"
+                      >
+                        <IndentIncrease size={14} />
+                      </button>
+                      <button
+                        onClick={() => setResultLevel(idx, 0)}
+                        disabled={row.level === 0}
+                        className="mt-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
+                        title="Make top-level bullet (Shift+Tab)"
+                        aria-label="Make top-level bullet"
+                      >
+                        <IndentDecrease size={14} />
+                      </button>
+                      <button
+                        onClick={() => removeResult(idx)}
+                        className="mt-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                        aria-label="Delete result"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+
+          {/* KPI Chart Image (per first KPI, matching presenter slide) */}
+          {!v.kpis[0] && (
+            <SectionCard title="KPI Chart Image" helpTopic="kpi-chart">
+              {isEditing ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    patchDraft({
+                      kpis: [
+                        { id: crypto.randomUUID(), name: "", unit: "", mode: "image", series: [] },
+                      ],
+                    })
+                  }
+                  className="rounded-md border border-border px-3 py-2 text-sm font-semibold"
+                >
+                  <Plus size={14} className="mr-1 inline" /> Add KPI
+                </button>
+              ) : (
+                <p className="text-sm text-muted-foreground">Select Edit to add a KPI chart.</p>
+              )}
+            </SectionCard>
+          )}
+          {v.kpis[0] && (
+            <SectionCard
+              title="KPI Chart Image"
+              helpTopic="kpi-chart"
+              action={
+                isEditing && (
+                  <button
+                    type="button"
+                    disabled={imageBusy || isSaving}
+                    onClick={() => {
+                      setImageDrafts((current) => ({
+                        ...current,
+                        [`${slug}|${v.kpis[0].id}`]: null,
+                      }));
+                      patchDraft({ kpis: v.kpis.slice(1) });
+                    }}
+                    className="text-sm text-destructive underline"
+                  >
+                    Remove KPI
+                  </button>
+                )
+              }
+            >
+              <KpiImageEditor
+                initiativeSlug={initiative.slug}
+                kpiId={v.kpis[0].id}
+                key={`${v.kpis[0].id}-${isEditing}`}
+                editable={isEditing && !isSaving}
+                onDraftChange={(row) =>
+                  setImageDrafts((current) => ({ ...current, [`${slug}|${v.kpis[0].id}`]: row }))
+                }
+                onFileUploaded={trackImage}
+                onBusyChange={setImageBusy}
+                onImageChanged={refreshPreview}
+                {...(isEditing ? { onSuggestTitle: updateKpiName } : {})}
+              />
+              <div className="mt-4">
+                <label
+                  htmlFor="kpi-title"
+                  className="mb-1 block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+                >
+                  KPI title
+                </label>
+                <KpiTitleInput
+                  value={v.kpis[0].name}
+                  onChange={updateKpiName}
+                  disabled={!isEditing}
+                />
+                <p className="mt-1 text-xs text-muted-foreground/80">
+                  Shown as the green heading above the chart on the slide. Leave blank to show just
+                  “KPI”.
+                </p>
+              </div>
+            </SectionCard>
+          )}
+
+          {/* Slide preview */}
+          <SectionCard
+            title="Slide Preview"
+            action={
+              <button
+                type="button"
+                onClick={refreshPreview}
+                className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted"
+              >
+                <RefreshCw size={12} className={isRefreshingPreview ? "animate-spin" : ""} />{" "}
+                Refresh preview
+              </button>
+            }
+          >
+            <div
+              className="overflow-hidden rounded-lg border border-border bg-black/5"
+              style={{ aspectRatio: "16 / 9" }}
+            >
+              <ScaledSlide className="h-full w-full" background="#f1f1f1">
+                <InitiativeSlide
+                  key={previewKey}
+                  initiative={v}
+                  index={0}
+                  total={1}
+                  quarterLabel={quarterLabel}
+                />
+              </ScaledSlide>
+            </div>
+          </SectionCard>
+
+          <div className="mt-10 flex justify-end">
             <EditToggle />
           </div>
         </div>
-
-        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-          <div className="min-w-0 flex-1">
-            <p className="kicker-lg">
-              {cat?.name} ·{" "}
-              {isEditing && isAdmin ? (
-                <SubgroupPicker
-                  category={v.category}
-                  value={v.subgroup}
-                  onChange={(next) => patchDraft({ subgroup: next })}
-                />
-              ) : (
-                v.subgroup
-              )}{" "}
-              · #{v.codeNumber}
-            </p>
-            {isEditing && isAdmin && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Changing the subgroup changes this initiative&apos;s code and where it appears on
-                the dashboard and in the presentation.
-              </p>
-            )}
-            <AutoTextarea
-              value={v.title}
-              onChange={(val) => patchDraft({ title: val })}
-              disabled={!isEditing}
-              className="mt-1 block w-full min-w-0 resize-none overflow-hidden bg-transparent text-2xl font-black leading-tight tracking-tight text-foreground outline-none focus:bg-muted focus:px-2 focus:py-1 focus:rounded-md disabled:cursor-default sm:text-3xl"
-            />
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-                <span className="shrink-0 text-muted-foreground">Leader:</span>
-                <LeaderInput
-                  value={v.leader}
-                  onChange={(val) => patchDraft({ leader: val })}
-                  disabled={!isEditing}
-                />
-              </div>
-              <span className="basis-full text-xs text-muted-foreground sm:ml-3 sm:basis-auto">
-                Last updated {initiative.updatedAt} by {initiative.updatedBy}
-              </span>
-            </div>
-          </div>
-
-          <div className="w-full shrink-0 overflow-x-auto rounded-lg border border-border bg-card p-4 sm:w-auto">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Overall Status
-            </p>
-            <StatusPicker
-              value={v.overallStatus}
-              onChange={(s) => isEditing && patchDraft({ overallStatus: s })}
-            />
-          </div>
-        </div>
-
-        {/* Background */}
-        <SectionCard title="Background" helpTopic="formatting">
-          <RichTextField
-            value={v.background}
-            onChange={(val) => patchDraft({ background: val })}
-            disabled={!isEditing}
-            multiline
-            placeholder="Why this initiative exists and the context behind it…"
-            className="min-h-20 border-input bg-background p-3"
-          />
-        </SectionCard>
-
-        {/* Goal Statement */}
-        <SectionCard title="Goal Statement" helpTopic="formatting">
-          <RichTextField
-            value={v.goal}
-            onChange={(val) => patchDraft({ goal: val })}
-            disabled={!isEditing}
-            multiline
-            placeholder="The measurable outcome this initiative will deliver…"
-            className="min-h-20 border-input bg-background p-3"
-          />
-        </SectionCard>
-
-        {/* Methods */}
-        <SectionCard title="Methods" helpTopic="methods" onAdd={isEditing ? addMethod : undefined}>
-          <div className="-mx-2 overflow-x-auto px-2">
-          <table className="w-full min-w-[900px] table-fixed text-sm lg:min-w-0">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <th className="w-8 py-2">#</th>
-                <th className="py-2">Description</th>
-                <th className="w-24 py-2">Control Item</th>
-                <th className="w-24 py-2">Owner</th>
-                <th className="w-28 py-2">Timing</th>
-                <th className="w-24 py-2">Supporting Team</th>
-                <th className="w-24 py-2">Sign Offs</th>
-
-                {isEditing && <th className="w-20 py-2 text-center">Delayed</th>}
-                <th className="w-20 py-2">Status</th>
-                <th className="w-10 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {v.methods.map((m, idx) => (
-                <tr key={m.id} className="border-b border-border last:border-0">
-                  <td className="py-2 pr-2 align-top text-sm tabular-nums text-muted-foreground">
-                    {idx + 1}
-                  </td>
-                  <td className="min-w-0 py-2 pr-2 align-top">
-                    <RichTextField
-                      value={m.description}
-                      onChange={(v) => updateMethod(idx, { description: v })}
-                      placeholder="What is being done…"
-                      className="break-words [overflow-wrap:anywhere]"
-                      disabled={!isEditing}
-                    />
-                  </td>
-                  <td className="py-2 pr-2 align-top">
-                    <WrapCellInput
-                      value={m.controlItem ?? ""}
-                      onChange={(v) => updateMethod(idx, { controlItem: v })}
-                      placeholder="Control item"
-                      disabled={!isEditing}
-                    />
-                  </td>
-                  <td className="py-2 pr-2 align-top">
-                    <WrapCellInput
-                      value={m.owner}
-                      onChange={(v) => updateMethod(idx, { owner: v })}
-                      placeholder="Owner"
-                      disabled={!isEditing}
-                    />
-                  </td>
-                  <td className="py-2 pr-2 align-top">
-                    <TimingField
-                      value={m.timing}
-                      onChange={(v) => updateMethod(idx, { timing: v })}
-                      disabled={!isEditing}
-                      alert={m.timingAlert === true}
-                    />
-                  </td>
-                  <td className="py-2 pr-2 align-top">
-                    <WrapCellInput
-                      value={m.supportingMembers ?? ""}
-                      onChange={(v) => updateMethod(idx, { supportingMembers: v })}
-                      placeholder="Supporting team"
-                      disabled={!isEditing}
-                    />
-                  </td>
-                  <td className="py-2 pr-2 align-top">
-                    <WrapCellInput
-                      value={m.signOffs ?? ""}
-                      onChange={(v) => updateMethod(idx, { signOffs: v })}
-                      placeholder="Sign offs"
-                      disabled={!isEditing}
-                    />
-                  </td>
-
-                  {isEditing && (
-                    <td className="py-2 pr-2 text-center">
-                      <TimingAlertToggle
-                        active={m.timingAlert === true}
-                        onToggle={() =>
-                          updateMethod(idx, { timingAlert: !(m.timingAlert === true) })
-                        }
-                      />
-                    </td>
-                  )}
-
-                  <td className="py-2 pr-2 align-top">
-                    <CompactStatus
-                      value={m.status}
-                      onChange={(s) => updateMethod(idx, { status: s })}
-                      disabled={!isEditing}
-                      grid
-                    />
-                  </td>
-                  <td className="py-2 text-right">
-                    {isEditing && (
-                      <button
-                        onClick={() => removeMethod(idx)}
-                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </SectionCard>
-
-        {/* Next Actions */}
-        <SectionCard
-          title="Next Actions"
-          helpTopic="next-actions"
-          onAdd={isEditing ? addAction : undefined}
-        >
-          <div className="-mx-2 overflow-x-auto px-2">
-          <table className="w-full min-w-[900px] table-fixed text-sm lg:min-w-0">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <th className="w-8 py-2">#</th>
-                <th className="py-2">Description</th>
-                <th className="w-28 py-2">Owner</th>
-                <th className="w-32 py-2">Timing</th>
-                {isEditing && <th className="w-20 py-2 text-center">Delayed</th>}
-                <th className="w-40 py-2">Status</th>
-                <th className="w-10 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {v.nextActions.map((n, idx) => (
-                <tr key={n.id} className="border-b border-border last:border-0">
-                  <td className="py-2 pr-2 align-top text-sm tabular-nums text-muted-foreground">
-                    {idx + 1}
-                  </td>
-                  <td className="min-w-0 py-2 pr-2">
-                    <RichTextField
-                      value={n.description}
-                      onChange={(v) => updateAction(idx, { description: v })}
-                      placeholder="What's next…"
-                      className="break-words [overflow-wrap:anywhere]"
-                      disabled={!isEditing}
-                    />
-                  </td>
-                  <td className="py-2 pr-2">
-                    <CellInput
-                      value={n.owner}
-                      onChange={(v) => updateAction(idx, { owner: v })}
-                      disabled={!isEditing}
-                    />
-                  </td>
-                  <td className="py-2 pr-2">
-                    <TimingField
-                      value={n.due}
-                      onChange={(v) => updateAction(idx, { due: v })}
-                      disabled={!isEditing}
-                      alert={n.timingAlert === true}
-                    />
-                  </td>
-                  {isEditing && (
-                    <td className="py-2 pr-2 text-center">
-                      <TimingAlertToggle
-                        active={n.timingAlert === true}
-                        onToggle={() =>
-                          updateAction(idx, { timingAlert: !(n.timingAlert === true) })
-                        }
-                      />
-                    </td>
-                  )}
-
-                  <td className="py-2 pr-2">
-                    <CompactStatus
-                      value={n.status ?? "on_track"}
-                      onChange={(s) => updateAction(idx, { status: s })}
-                      disabled={!isEditing}
-                    />
-                  </td>
-                  <td className="py-2 text-right">
-                    {isEditing && (
-                      <button
-                        onClick={() => removeAction(idx)}
-                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </SectionCard>
-
-        {/* Current Results */}
-        <SectionCard
-          title="Current Results"
-          helpTopic="current-results"
-          onAdd={isEditing ? addResult : undefined}
-        >
-          <ul className="space-y-1">
-            {resultRows.length === 0 && (
-              <li className="text-sm text-muted-foreground">
-                No results yet{isEditing ? " — use “Add row” to add one." : "."}
-              </li>
-            )}
-            {resultRows.map((row, idx) => (
-              <li
-                key={row.id}
-                className={`flex items-start gap-2 ${row.level === 1 ? "pl-8" : ""}`}
-              >
-                {row.level === 1 ? (
-                  <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full border-2 border-primary" />
-                ) : (
-                  <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <RichTextField
-                    value={row.text}
-                    onChange={(val) => updateResult(idx, val)}
-                    placeholder="A result achieved this quarter…"
-                    disabled={!isEditing}
-                    onTab={(shift) => {
-                      if (shift) setResultLevel(idx, 0);
-                      else if (idx > 0) setResultLevel(idx, 1);
-                    }}
-                  />
-                </div>
-                {isEditing && (
-                  <span className="flex items-center gap-1">
-                    <button
-                      onClick={() => setResultLevel(idx, 1)}
-                      disabled={idx === 0 || row.level === 1}
-                      className="mt-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
-                      title="Make sub-bullet (Tab)"
-                      aria-label="Make sub-bullet"
-                    >
-                      <IndentIncrease size={14} />
-                    </button>
-                    <button
-                      onClick={() => setResultLevel(idx, 0)}
-                      disabled={row.level === 0}
-                      className="mt-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
-                      title="Make top-level bullet (Shift+Tab)"
-                      aria-label="Make top-level bullet"
-                    >
-                      <IndentDecrease size={14} />
-                    </button>
-                    <button
-                      onClick={() => removeResult(idx)}
-                      className="mt-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
-                      aria-label="Delete result"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-
-        {/* KPI Chart Image (per first KPI, matching presenter slide) */}
-        {v.kpis[0] && (
-          <SectionCard title="KPI Chart Image" helpTopic="kpi-chart">
-            <KpiImageEditor
-              initiativeSlug={initiative.slug}
-              kpiId={v.kpis[0].id}
-              editable={isEditing}
-              onImageChanged={refreshPreview}
-              {...(isEditing ? { onSuggestTitle: updateKpiName } : {})}
-            />
-            <div className="mt-4">
-              <label
-                htmlFor="kpi-title"
-                className="mb-1 block text-xs font-bold uppercase tracking-wider text-muted-foreground"
-              >
-                KPI title
-              </label>
-              <KpiTitleInput
-                value={v.kpis[0].name}
-                onChange={updateKpiName}
-                disabled={!isEditing}
-              />
-              <p className="mt-1 text-xs text-muted-foreground/80">
-                Shown as the green heading above the chart on the slide. Leave blank to show just
-                “KPI”.
-              </p>
-            </div>
-          </SectionCard>
-        )}
-
-        {/* Slide preview */}
-        <SectionCard
-          title="Slide Preview"
-          action={
-            <button
-              type="button"
-              onClick={refreshPreview}
-              className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted"
-            >
-              <RefreshCw size={12} className={isRefreshingPreview ? "animate-spin" : ""} /> Refresh
-              preview
-            </button>
-          }
-        >
-          <div
-            className="overflow-hidden rounded-lg border border-border bg-black/5"
-            style={{ aspectRatio: "16 / 9" }}
-          >
-            <ScaledSlide className="h-full w-full" background="#f1f1f1">
-              <InitiativeSlide
-                key={previewKey}
-                initiative={v}
-                index={0}
-                total={1}
-                quarterLabel={quarterLabel}
-              />
-            </ScaledSlide>
-          </div>
-        </SectionCard>
-
-        <div className="mt-10 flex justify-end">
-          <EditToggle />
-        </div>
       </div>
-    </div>
+    </KpiImageDraftContext.Provider>
   );
 }
 

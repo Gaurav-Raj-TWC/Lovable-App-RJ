@@ -199,3 +199,16 @@ sub-category, while Our People and Philanthropy stay a single page:
 Each Builder publish saves a frozen copy (`published_template_snapshots`). The Export menu offers every member
 "Published template (original, PDF)" and "Published source images (PDF)" built from the latest copy; republishing
 replaces it. Pictures in a published copy are never deleted by the Builder upload tray.
+
+## Editor reliability
+
+- KPI charts can be added with **Edit > Add KPI**. Upload, crop, image selection,
+  and removal remain previews until **Save**. **Cancel** discards these changes.
+  Initiative content and chart selections commit together with a concurrency check.
+- The updater is taken from the authenticated session, never from the previous editor.
+- Builder edits immediately show as pending. Failed saves offer Retry, navigation
+  warns about pending edits, and publishing waits for saves to finish.
+- Newly extracted initiatives retain their per-photo attribution. Legacy batches
+  without reliable attribution use neutral source-sheet captions.
+- Layout version 2 widens PDF owner columns and wraps names at word boundaries.
+  Already finalized archive PDFs remain unchanged.

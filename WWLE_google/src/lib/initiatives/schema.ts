@@ -17,7 +17,6 @@ export const methodSchema = z.object({
   signOffs: z.string().trim().max(500).optional(),
 });
 
-
 export const nextActionSchema = z.object({
   id: z.string().min(1).max(64),
   description: longText,
@@ -44,6 +43,18 @@ export const kpiSchema = z.object({
     .max(200),
 });
 
+export const kpiImageChangeSchema = z.object({
+  kpiId: z.string().min(1).max(64),
+  row: z
+    .object({
+      original_url: z.string().min(1).max(4096),
+      stylized_url: z.string().max(4096).nullable(),
+      selected: z.enum(["original", "stylized"]),
+    })
+    .nullable(),
+});
+export type KpiImageChange = z.infer<typeof kpiImageChangeSchema>;
+
 /** Fields an initiative owner may change from the editor. */
 export const initiativeUpdateSchema = z.object({
   slug: z.string().trim().min(1).max(120),
@@ -61,6 +72,7 @@ export const initiativeUpdateSchema = z.object({
   nextActions: z.array(nextActionSchema).max(50),
   kpis: z.array(kpiSchema).max(10),
   updatedBy: shortText,
+  kpiImages: z.array(kpiImageChangeSchema).max(10).optional(),
 });
 
 export type InitiativeUpdate = z.infer<typeof initiativeUpdateSchema>;
@@ -85,4 +97,3 @@ export const initiativeCreateSchema = z.object({
 });
 
 export type InitiativeCreate = z.infer<typeof initiativeCreateSchema>;
-

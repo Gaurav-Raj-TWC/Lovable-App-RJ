@@ -31,6 +31,7 @@ export interface IntakeDraft {
   id: string;
   /** Storage paths of the images this draft was read from. */
   sourcePaths: string[];
+  sourceAttribution?: "exact" | "batch";
   title: DraftField;
   category: string;
   subgroup: string;
@@ -54,14 +55,9 @@ export interface KpiSnip {
   auto: boolean;
 }
 
-export type DraftFieldKey = "title" | "leader" | "background" | "goal" | "pillarGoal" | "pillarKpis";
-export type DraftRowKey =
-  | "description"
-  | "owner"
-  | "timing"
-  | "controlItem"
-  | "supportingMembers";
-
+export type DraftFieldKey =
+  "title" | "leader" | "background" | "goal" | "pillarGoal" | "pillarKpis";
+export type DraftRowKey = "description" | "owner" | "timing" | "controlItem" | "supportingMembers";
 
 export const emptyField = (): DraftField => ({ text: "", uncertain: [], confirmed: [] });
 
@@ -95,9 +91,17 @@ function snipFromPayload(payload: IntakeDraftPayload, sourcePaths: string[]): Kp
 }
 
 export function draftFromPayload(payload: IntakeDraftPayload, sourcePaths: string[]): IntakeDraft {
+  const exactPaths =
+    payload.sourceImages?.length &&
+    payload.sourceImages.every(
+      (index) => Number.isInteger(index) && index >= 0 && index < sourcePaths.length,
+    )
+      ? [...new Set(payload.sourceImages.map((index) => sourcePaths[index]))]
+      : null;
   return {
     id: nextId("draft"),
-    sourcePaths,
+    sourcePaths: exactPaths ?? sourcePaths,
+    sourceAttribution: exactPaths || sourcePaths.length === 1 ? "exact" : "batch",
     title: toField(payload.title),
     category: payload.category,
     subgroup: payload.subgroup,
@@ -112,7 +116,6 @@ export function draftFromPayload(payload: IntakeDraftPayload, sourcePaths: strin
     nextActions: payload.nextActions.map((r) => toRow("na", r)),
   };
 }
-
 
 /**
  * A flag stays unresolved while its text is still present in the field and the
@@ -132,16 +135,8 @@ export function allFields(draft: IntakeDraft): DraftField[] {
     r.controlItem,
     r.supportingMembers,
   ]);
-  return [
-    draft.title,
-    draft.leader,
-    draft.background,
-    draft.goal,
-    draft.pillarGoal,
-    ...rowFields,
-  ];
+  return [draft.title, draft.leader, draft.background, draft.goal, draft.pillarGoal, ...rowFields];
 }
-
 
 export function unresolvedCount(draft: IntakeDraft): number {
   return allFields(draft).reduce((sum, f) => sum + unresolvedFlags(f).length, 0);

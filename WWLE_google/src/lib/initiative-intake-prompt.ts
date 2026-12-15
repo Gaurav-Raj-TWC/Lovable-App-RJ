@@ -34,6 +34,7 @@ export const INTAKE_PROMPT = [
   "image may list several initiatives. Return every distinct initiative you can identify.",
   "",
   "Fields per initiative:",
+  "- sourceImages: array of zero-based image indices that actually contain this initiative. Do not attach unrelated pictures.",
   "- title: the full text of the Major Initiative column, word for word. Never shorten, summarize or split it.",
   '- category: one of "safety", "people", "customers", "improvement", "philanthropy". Use "" if unclear.',
   '- subgroup: e.g. "Operations", "Commercial", "Growth — Branded", "Growth — Non-Branded", or "".',
@@ -56,7 +57,7 @@ export const INTAKE_PROMPT = [
   "",
   "Never return a goal field: initiative goals are written later by the initiative leader.",
   "Respond with JSON only, no prose and no code fences, in the form:",
-  '{"initiatives":[{"title":{"text":"","uncertain":[]},"category":"","subgroup":"",',
+  '{"initiatives":[{"sourceImages":[0],"title":{"text":"","uncertain":[]},"category":"","subgroup":"",',
   '"leader":{"text":"","uncertain":[]},"background":{"text":"","uncertain":[]},',
   '"pillarGoal":{"text":"","uncertain":[]},',
   '"pillarKpis":{"text":"","uncertain":[]},"pillarKpiBox":null,"methods":[{"description":{"text":"","uncertain":[]},',
@@ -90,7 +91,10 @@ const rowSchema = z.object({
   status: z.enum(STATUS_VALUES).optional().default("on_track"),
 });
 
-const unit = z.coerce.number().catch(0).transform((n) => Math.min(1, Math.max(0, n)));
+const unit = z.coerce
+  .number()
+  .catch(0)
+  .transform((n) => Math.min(1, Math.max(0, n)));
 
 /** AI-detected Pillar KPI rectangle, in 0–1 fractions of the source image. */
 export const kpiBoxSchema = z
@@ -107,6 +111,7 @@ export const kpiBoxSchema = z
   .transform((b) => (b && b.w >= 0.02 && b.h >= 0.02 ? b : null));
 
 const draftSchema = z.object({
+  sourceImages: z.array(z.number().int().min(0).max(19)).max(20).optional(),
   title: fieldSchema,
   category: z.string().trim().default(""),
   subgroup: z.string().trim().default(""),
@@ -123,7 +128,6 @@ const draftSchema = z.object({
 export const intakeResponseSchema = z.object({
   initiatives: z.array(draftSchema).max(20),
 });
-
 
 export type IntakeField = { text: string; uncertain: string[] };
 export type IntakeRow = z.infer<typeof rowSchema>;

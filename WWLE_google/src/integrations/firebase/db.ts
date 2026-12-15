@@ -508,8 +508,50 @@ export class QueryBuilder<T = Row[]> implements PromiseLike<DbResult<T>> {
 
 export interface Db {
   from(table: string): QueryBuilder<Row[]>;
+  saveInitiative(
+    slug: string,
+    expectedUpdatedAt: string,
+    patch: Data,
+    images: { kpiId: string; row: Data | null }[],
+  ): Promise<Data | null>;
 }
 
 export function createDb(store: DocStore): Db {
-  return { from: (table: string) => new QueryBuilder(store, table) };
+  return {
+    from: (table: string) => new QueryBuilder(store, table),
+    saveInitiative: (slug, expectedUpdatedAt, patch, images) =>
+      store.runTransaction(async (tx) => {
+        const docs = await tx.list("initiatives");
+        const prior = docs.find((doc) => doc.id === TABLES.initiatives.key({ slug }));
+        if (!prior) return null;
+        const row = await decodeRow(store, "initiatives", prior.data);
+        if (row.updated_at !== expectedUpdatedAt) return null;
+        const existingImages = images.length ? await tx.list("initiative_kpi_images") : [];
+        const next = {
+          ...row,
+          ...patch,
+          updated_at: new Date(
+            Math.max(Date.now(), Date.parse(expectedUpdatedAt) + 1),
+          ).toISOString(),
+        };
+        const encoded = await encodeRow(store, "initiatives", prior.id, next);
+        tx.set("initiatives", prior.id, encoded);
+        for (const change of images) {
+          const identity = { initiative_slug: slug, kpi_id: change.kpiId };
+          const id = TABLES.initiative_kpi_images.key(identity);
+          if (!change.row) tx.delete("initiative_kpi_images", id);
+          else {
+            const old = existingImages.find((doc) => doc.id === id)?.data;
+            tx.set("initiative_kpi_images", id, {
+              ...TABLES.initiative_kpi_images.defaults(),
+              ...old,
+              ...change.row,
+              ...identity,
+              updated_at: now(),
+            });
+          }
+        }
+        return next;
+      }),
+  };
 }

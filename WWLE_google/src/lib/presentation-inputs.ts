@@ -3,7 +3,7 @@ import type { Initiative } from "@/lib/initiatives/model";
 import type { KpiImageRow } from "@/lib/kpiImages";
 
 // Bump when slide layout, assets, or summary prompts change.
-export const PRESENTATION_VERSION = "1";
+export const PRESENTATION_VERSION = "2";
 
 export const presentationInputsSchema = z
   .object({

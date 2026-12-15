@@ -50,7 +50,6 @@ export function CropDialog({ file, onCancel, onConfirm }: Props) {
     reader.readAsDataURL(file);
   }, [file]);
 
-
   const onImageLoad = useCallback(
     (e: React.SyntheticEvent<HTMLImageElement>) => {
       const { width, height } = e.currentTarget;
@@ -82,7 +81,6 @@ export function CropDialog({ file, onCancel, onConfirm }: Props) {
     setCrop(refitCropToAspect(base, nextAspect, image.width, image.height));
   };
 
-
   const releasePreview = (p: PreviewState | null) => {
     if (!p) return;
     URL.revokeObjectURL(p.raw.url);
@@ -99,8 +97,7 @@ export function CropDialog({ file, onCancel, onConfirm }: Props) {
       const rawCanvas = renderCropCanvas(imgRef.current, completed, maxWidth);
       const trimmedCanvas = trimCanvas(rawCanvas);
       const rawBlob = await canvasToPng(rawCanvas);
-      const trimmedBlob =
-        trimmedCanvas === rawCanvas ? rawBlob : await canvasToPng(trimmedCanvas);
+      const trimmedBlob = trimmedCanvas === rawCanvas ? rawBlob : await canvasToPng(trimmedCanvas);
       setPreview({
         raw: {
           blob: rawBlob,
@@ -243,7 +240,6 @@ export function CropDialog({ file, onCancel, onConfirm }: Props) {
           )}
 
           {!preview && (
-
             <div>
               <div className="mb-1 flex items-center justify-between text-xs">
                 <label htmlFor="kpi-crop-width" className="font-semibold text-foreground">
@@ -324,7 +320,7 @@ export function CropDialog({ file, onCancel, onConfirm }: Props) {
                       <Loader2 className="animate-spin" size={12} /> Saving…
                     </>
                   ) : (
-                    "Save image"
+                    "Use image"
                   )}
                 </button>
               </>
@@ -381,4 +377,3 @@ function renderCropCanvas(
   ctx.drawImage(image, sx, sy, sw, sh, 0, 0, outW, outH);
   return canvas;
 }
-

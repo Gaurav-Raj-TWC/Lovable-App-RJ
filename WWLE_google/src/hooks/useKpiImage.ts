@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback } from "react";
+import { KpiImageDraftContext } from "@/lib/kpi-image-draft";
+import { useEffect, useState, useCallback, useContext } from "react";
 import { fetchKpiImage, signedKpiUrl, type KpiImageRow } from "@/lib/kpiImages";
 import { getCachedKpiImage, isKpiImageCacheActive } from "@/lib/kpiImageCache";
 import { findOverrideRow, hasKpiImageOverride } from "@/lib/kpi-image-override";
@@ -51,8 +52,12 @@ export function useKpiImage(slug: string | undefined, kpiId: string | undefined)
     void refresh();
   }, [refresh]);
 
-  const originalUrl = row?.original_url ?? null;
-  const stylizedUrl = row?.stylized_url ?? null;
+  const drafts = useContext(KpiImageDraftContext);
+  const draftKey = `${slug}|${kpiId}`;
+  const hasDraft = Object.prototype.hasOwnProperty.call(drafts, draftKey);
+  const visibleRow = hasDraft ? drafts[draftKey] : row;
+  const originalUrl = visibleRow?.original_url ?? null;
+  const stylizedUrl = visibleRow?.stylized_url ?? null;
 
   useEffect(() => {
     let cancelled = false;
@@ -70,7 +75,8 @@ export function useKpiImage(slug: string | undefined, kpiId: string | undefined)
 
   const cached = getCachedKpiImage(slug, kpiId);
   const displayUrl =
-    cached ?? (row?.selected === "stylized" && urls.stylized ? urls.stylized : urls.original);
+    (hasDraft ? null : cached) ??
+    (visibleRow?.selected === "stylized" && urls.stylized ? urls.stylized : urls.original);
 
-  return { row, loading, refresh, setRow, urls, displayUrl };
+  return { row: visibleRow, loading, refresh, setRow, urls, displayUrl };
 }

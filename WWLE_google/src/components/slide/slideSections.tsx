@@ -49,7 +49,7 @@ function RowTable({
         <tr className={HEAD_ROW}>
           <th className="w-[2em] whitespace-nowrap py-2 pr-3">#</th>
           <th className="py-2">Description</th>
-          <th className="w-[6.5em] px-2 py-2 text-center">Owner</th>
+          <th className="w-[9em] px-2 py-2 text-center">Owner</th>
           <th className="w-[8em] whitespace-nowrap px-2 py-2 text-center">Timing</th>
           <th className="w-[4.5em] whitespace-nowrap px-2 py-2 text-center">Status</th>
         </tr>
@@ -61,7 +61,7 @@ function RowTable({
             <td className="min-w-0 break-words py-2.5 pr-3 [overflow-wrap:anywhere]">
               <RichText text={row.description} />
             </td>
-            <td className="break-words px-2 py-2.5 text-center text-neutral-700 [overflow-wrap:anywhere]">
+            <td className="break-normal px-2 py-2.5 text-center text-neutral-700 [overflow-wrap:normal]">
               <RichText text={row.owner} />
             </td>
             <td
@@ -142,7 +142,10 @@ export function CurrentResultsList({ initiative }: { initiative: Initiative }) {
               style={{ borderColor: "#046A38" }}
             />
           ) : (
-            <span className="mt-2 h-2 w-2 shrink-0 rounded-full" style={{ background: "#046A38" }} />
+            <span
+              className="mt-2 h-2 w-2 shrink-0 rounded-full"
+              style={{ background: "#046A38" }}
+            />
           )}
           <span className="flex-1" style={bullet.level === 1 ? { fontSize: "0.92em" } : undefined}>
             <RichText text={bullet.text} />

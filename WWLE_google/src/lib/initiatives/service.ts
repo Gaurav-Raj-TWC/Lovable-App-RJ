@@ -1,3 +1,4 @@
+import type { KpiImageChange } from "./schema";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -74,7 +75,7 @@ export function useSaveInitiative() {
   const save = useServerFn(saveInitiative);
   const qc = useQueryClient();
   return useCallback(
-    async (initiative: Initiative) => {
+    async (initiative: Initiative, kpiImages?: KpiImageChange[]) => {
       await save({
         data: {
           slug: initiative.slug,
@@ -89,6 +90,7 @@ export function useSaveInitiative() {
           methods: initiative.methods,
           nextActions: initiative.nextActions,
           kpis: initiative.kpis,
+          kpiImages,
           updatedBy: initiative.updatedBy,
         },
       });

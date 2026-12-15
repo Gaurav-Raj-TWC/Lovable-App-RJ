@@ -59,9 +59,9 @@ function HelpPage() {
             How to update your initiatives
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Everything on this page is written the way you would explain it to a colleague. Each part
-            has a short animation showing exactly what to click. Nothing you do on an initiative page
-            is stored until you press Save, so it is safe to look around.
+            Everything on this page is written the way you would explain it to a colleague. Each
+            part has a short animation showing exactly what to click. Nothing you do on an
+            initiative page is stored until you press Save, so it is safe to look around.
           </p>
         </div>
       </div>
@@ -114,7 +114,7 @@ function HelpPage() {
               "Click Edit at the top right of the initiative page.",
               "The grey boxes become white and you can type in them.",
               "The Edit button is replaced by Cancel and Save.",
-              "Cancel throws away everything you typed; Save keeps it.",
+              "Cancel discards text and chart changes; Save keeps them together.",
             ]}
             note="Uploading a chart picture and the AI tidy-up options only appear once you are in edit mode."
             demo={
@@ -255,7 +255,7 @@ function HelpPage() {
             steps={[
               "Press Save at the top or the bottom of the page — both do the same thing.",
               "A short “Initiative saved” message confirms it worked.",
-              "Press Cancel instead if you want to throw away everything you just typed.",
+              "Press Cancel to discard your text and chart changes. To add a chart, choose Edit, then Add KPI.",
             ]}
             note="If you try to leave the page with unsaved typing, your browser warns you first."
             demo={

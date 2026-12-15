@@ -1,13 +1,6 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { Loader2, Sparkles, Trash2, Upload, Check } from "lucide-react";
-import {
-  dataUrlToBlob,
-  deleteKpiImage,
-  removeKpiFiles,
-  uploadKpiFile,
-  upsertKpiImage,
-  type KpiImageRow,
-} from "@/lib/kpiImages";
+import { dataUrlToBlob, uploadKpiFile, type KpiImageRow } from "@/lib/kpiImages";
 import { idToken } from "@/integrations/firebase/client";
 import { streamImage } from "@/lib/streamImage";
 import { useKpiImage } from "@/hooks/useKpiImage";
@@ -22,6 +15,9 @@ interface Props {
   editable: boolean;
   /** Called whenever the stored KPI image changes, so previews can refresh. */
   onImageChanged?: () => void;
+  onDraftChange: (row: KpiImageRow | null) => void;
+  onFileUploaded: (path: string) => void;
+  onBusyChange?: (busy: boolean) => void;
   /** Applies an AI-suggested KPI title to the editor's draft state. */
   onSuggestTitle?: (title: string) => void;
 }
@@ -32,6 +28,9 @@ export function KpiImageEditor({
   editable,
   onImageChanged,
   onSuggestTitle,
+  onDraftChange,
+  onFileUploaded,
+  onBusyChange,
 }: Props) {
   const { row, loading, setRow, urls } = useKpiImage(initiativeSlug, kpiId);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +46,16 @@ export function KpiImageEditor({
   const [suggesting, setSuggesting] = useState(false);
   const [suggestNote, setSuggestNote] = useState<string | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
+
+  useEffect(() => {
+    onBusyChange?.(uploading || stylizing);
+  }, [uploading, stylizing, onBusyChange]);
+
+  const stage = (next: KpiImageRow | null) => {
+    setRow(next);
+    onDraftChange(next);
+    onImageChanged?.();
+  };
 
   /** Asks the model to read a KPI title out of the given chart image. */
   const runSuggestTitle = async (path: string) => {
@@ -119,23 +128,18 @@ export function KpiImageEditor({
     setUploading(true);
     try {
       const url = await uploadKpiFile(initiativeSlug, kpiId, "original", blob, ext);
-      // Reset any previous stylized version when a new original is uploaded
-      if (row?.stylized_url) {
-        await deleteKpiImage(initiativeSlug, kpiId, [row.stylized_url]).catch(() => {});
-      }
-      const saved = await upsertKpiImage({
+      onFileUploaded(url);
+      stage({
         initiative_slug: initiativeSlug,
         kpi_id: kpiId,
         original_url: url,
         stylized_url: null,
         selected: "original",
       });
-      setRow(saved);
       setStylePreview(null);
       setStyleFinal(false);
       setPendingFile(null);
       setTurns([]);
-      onImageChanged?.();
       // Offer a title suggestion as part of the upload flow.
       if (onSuggestTitle) {
         setSuggestOpen(true);
@@ -178,26 +182,20 @@ export function KpiImageEditor({
       if (finalDataUrl) {
         const blob = dataUrlToBlob(finalDataUrl);
         const url = await uploadKpiFile(initiativeSlug, kpiId, "stylized", blob, "png");
-        const previousStylized = row.stylized_url;
-        const saved = await upsertKpiImage({
+        onFileUploaded(url);
+        stage({
           initiative_slug: initiativeSlug,
           kpi_id: kpiId,
           original_url: row.original_url,
           stylized_url: url,
           selected: row.selected,
         });
-        setRow(saved);
-        if (previousStylized && previousStylized !== url) {
-          // Best-effort cleanup of the superseded file.
-          await removeKpiFiles([previousStylized]);
-        }
         if (feedback) {
           setTurns((t) => [
             ...t,
             { id: `${Date.now()}`, instruction: feedback, preview: finalDataUrl as string },
           ]);
         }
-        onImageChanged?.();
       }
     } catch (e) {
       console.error(e);
@@ -220,8 +218,7 @@ export function KpiImageEditor({
     if (!row) return;
     setError(null);
     try {
-      const saved = await upsertKpiImage({ ...row, selected });
-      setRow(saved);
+      stage({ ...row, selected });
       onImageChanged?.();
     } catch (e) {
       console.error(e);
@@ -232,14 +229,14 @@ export function KpiImageEditor({
   const onRemove = async () => {
     if (!row) return;
     if (
-      !window.confirm("Remove the uploaded KPI image? The slide will fall back to the data chart.")
+      !window.confirm(
+        "Remove this chart when you save the initiative? The slide will fall back to the data chart.",
+      )
     )
       return;
     setError(null);
     try {
-      const urls = [row.original_url, row.stylized_url].filter((u): u is string => !!u);
-      await deleteKpiImage(initiativeSlug, kpiId, urls);
-      setRow(null);
+      stage(null);
       setStylePreview(null);
       setStyleFinal(false);
       setTurns([]);
@@ -290,7 +287,7 @@ export function KpiImageEditor({
           </h3>
           {editable && (
             <p className="text-xs text-muted-foreground/70">
-              Drag and drop an image here, or paste a screenshot with Ctrl/Cmd+V.
+              Drop or paste a chart here. Image changes are applied with Save; Cancel discards them.
             </p>
           )}
         </div>
@@ -469,7 +466,7 @@ export function KpiImageEditor({
               <span />
             )}
             <span className="text-xs text-muted-foreground">
-              Presenter slide is using:{" "}
+              {editable ? "Preview will use:" : "Presenter slide is using:"}{" "}
               <strong className="text-foreground">
                 {row.selected === "stylized" && row.stylized_url ? "Stylized" : "Original"}
               </strong>

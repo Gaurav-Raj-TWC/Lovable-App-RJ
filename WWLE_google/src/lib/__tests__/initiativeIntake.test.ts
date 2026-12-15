@@ -123,3 +123,13 @@ describe("goal is never read from pictures", () => {
     expect(draft.title.text).toBe("Rolling Stock Safety");
   });
 });
+
+it("attaches only the photos attributed to each extracted initiative", () => {
+  const payload = parseIntakeResponse(wellFormed)!.initiatives[0];
+  const draft = draftFromPayload({ ...payload, sourceImages: [1, 1] }, ["a.png", "b.png"]);
+  expect(draft.sourcePaths).toEqual(["b.png"]);
+  expect(draft.sourceAttribution).toBe("exact");
+  const fallback = draftFromPayload({ ...payload, sourceImages: [9] }, ["a.png", "b.png"]);
+  expect(fallback.sourcePaths).toEqual(["a.png", "b.png"]);
+  expect(fallback.sourceAttribution).toBe("batch");
+});

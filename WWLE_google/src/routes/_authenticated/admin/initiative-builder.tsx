@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -50,13 +50,11 @@ import {
 } from "@/lib/pillar-info/service";
 import { buildDraftSheets } from "@/lib/template-sheet/build";
 import { attachKpiSnips } from "@/lib/kpi-snip";
-import {
-  CURRENT_TEMPLATE_BASE_NAME,
-  getCurrentTemplateSheets,
-} from "@/lib/template-sheet/current";
+import { CURRENT_TEMPLATE_BASE_NAME, getCurrentTemplateSheets } from "@/lib/template-sheet/current";
+
+import { DraftAutosave } from "@/lib/draft-autosave";
 
 const DRAFTS_QUERY_KEY = ["initiative_drafts"] as const;
-const AUTOSAVE_DELAY_MS = 900;
 
 export const Route = createFileRoute("/_authenticated/admin/initiative-builder")({
   head: () => ({
@@ -102,8 +100,37 @@ function InitiativeBuilderPage() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("all");
 
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const dirty = useRef(new Set<string>());
+  const [saveError, setSaveError] = useState<Error | null>(null);
+  const saveFnRef = useRef(saveFn);
+  saveFnRef.current = saveFn;
+  const autosave = useRef<DraftAutosave | null>(null);
+  if (!autosave.current)
+    autosave.current = new DraftAutosave({
+      save: (record) =>
+        saveFnRef.current({
+          data: {
+            id: record.id || undefined,
+            targetYear: record.targetYear,
+            payload: record.draft,
+            sourcePaths: record.sourcePaths,
+          },
+        }),
+      saved: (record, id) => {
+        setRecords((prev) => prev.map((r) => (r.draft.id === record.draft.id ? { ...r, id } : r)));
+        void qc.invalidateQueries({ queryKey: DRAFTS_QUERY_KEY });
+      },
+      changed: () => {
+        setSaving(autosave.current!.pending);
+        setSaveError(autosave.current!.error);
+      },
+      failed: (error) => toast.error(error.message),
+    });
+  useBlocker({
+    shouldBlockFn: () =>
+      autosave.current!.pending &&
+      !window.confirm("Draft changes have not finished saving. Leave and discard unsaved changes?"),
+    enableBeforeUnload: () => autosave.current!.pending,
+  });
 
   const draftsQuery = useQuery({
     queryKey: DRAFTS_QUERY_KEY,
@@ -115,7 +142,7 @@ function InitiativeBuilderPage() {
   // this admin has edits that have not been written back yet.
   useEffect(() => {
     if (!draftsQuery.data) return;
-    if (dirty.current.size > 0) return;
+    if (autosave.current!.pending) return;
     setRecords(draftsQuery.data);
   }, [draftsQuery.data]);
 
@@ -149,59 +176,8 @@ function InitiativeBuilderPage() {
     [drafts, activeDraftId],
   );
 
-  const persist = useCallback(
-    async (record: DraftRecord) => {
-      setSaving(true);
-      try {
-        const result = await saveFn({
-          data: {
-            id: record.id || undefined,
-            targetYear: record.targetYear,
-            payload: record.draft,
-            sourcePaths: record.sourcePaths,
-          },
-        });
-        dirty.current.delete(record.id);
-        if (!record.id && result.id) {
-          setRecords((prev) =>
-            prev.map((r) => (r.draft.id === record.draft.id ? { ...r, id: result.id } : r)),
-          );
-        }
-        await qc.invalidateQueries({ queryKey: DRAFTS_QUERY_KEY });
-      } catch (e) {
-        console.error(e);
-        toast.error(e instanceof Error ? e.message : "Could not save the draft.");
-      } finally {
-        setSaving(false);
-      }
-    },
-    [qc, saveFn],
-  );
-
-  /** Debounced autosave so typing does not fire a write per keystroke. */
-  const queueSave = useCallback(
-    (record: DraftRecord) => {
-      const key = record.id || record.draft.id;
-      dirty.current.add(record.id);
-      const existing = timers.current.get(key);
-      if (existing) clearTimeout(existing);
-      timers.current.set(
-        key,
-        setTimeout(() => {
-          timers.current.delete(key);
-          void persist(record);
-        }, AUTOSAVE_DELAY_MS),
-      );
-    },
-    [persist],
-  );
-
-  useEffect(
-    () => () => {
-      for (const timer of timers.current.values()) clearTimeout(timer);
-    },
-    [],
-  );
+  const queueSave = useCallback((record: DraftRecord) => autosave.current!.queue(record), []);
+  useEffect(() => () => autosave.current!.dispose(), []);
 
   const handleFiles = useCallback(
     async (files: File[]) => {
@@ -271,7 +247,7 @@ function InitiativeBuilderPage() {
         id: "",
         targetYear: year,
         draft,
-        sourcePaths: selectedPaths,
+        sourcePaths: draft.sourcePaths,
         publishedSlug: null,
         publishedAt: null,
         updatedAt: new Date().toISOString(),
@@ -280,7 +256,8 @@ function InitiativeBuilderPage() {
       setActiveDraftId(created[0].id);
       setActiveTab(selectedPaths.join("|"));
       // Save straight away: new reads should survive a reload even unreviewed.
-      for (const record of newRecords) await persist(record);
+      newRecords.forEach(queueSave);
+      await autosave.current!.flush();
       toast.success(
         `Read ${created.length} initiative${created.length === 1 ? "" : "s"} into the ${year} draft. Review the highlighted items.`,
       );
@@ -327,10 +304,10 @@ function InitiativeBuilderPage() {
 
   const discardDraft = async (record: DraftRecord) => {
     setRecords((prev) => prev.filter((r) => r.draft.id !== record.draft.id));
-    dirty.current.delete(record.id);
-    if (!record.id) return;
+    const id = await autosave.current!.discard(record);
+    if (!id) return;
     try {
-      await removeFn({ data: { id: record.id } });
+      await removeFn({ data: { id } });
       await qc.invalidateQueries({ queryKey: DRAFTS_QUERY_KEY });
       if (record.publishedSlug) {
         toast.success("Draft removed. The published initiative stays on the home page.");
@@ -383,7 +360,10 @@ function InitiativeBuilderPage() {
   );
 
   const publishMut = useMutation({
-    mutationFn: (confirmYear: string) => publishFn({ data: { targetYear: year, confirmYear } }),
+    mutationFn: async (confirmYear: string) => {
+      await autosave.current!.flush();
+      return publishFn({ data: { targetYear: year, confirmYear } });
+    },
     onSuccess: async (result) => {
       setPublishOpen(false);
       await Promise.all([
@@ -450,7 +430,15 @@ function InitiativeBuilderPage() {
               />
             </label>
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {saving ? (
+              {saveError ? (
+                <button
+                  type="button"
+                  onClick={() => void autosave.current!.flush().catch(() => undefined)}
+                  className="text-destructive underline"
+                >
+                  Save failed - Retry
+                </button>
+              ) : saving ? (
                 <>
                   <Loader2 size={12} className="animate-spin" /> Saving draft…
                 </>
@@ -532,7 +520,9 @@ function InitiativeBuilderPage() {
                 <TemplateSheetMenu
                   label="Template – Drafts"
                   baseName="TWC-WW-Planning-Drafts"
-                  getSheets={() => attachKpiSnips(buildDraftSheets(drafts, pillarInfoMap(pillarInfo)))}
+                  getSheets={() =>
+                    attachKpiSnips(buildDraftSheets(drafts, pillarInfoMap(pillarInfo)))
+                  }
                 />
                 <button
                   type="button"
@@ -617,13 +607,16 @@ function InitiativeBuilderPage() {
                     if (!first || first.sourcePaths.length === 0) return null;
                     const withSnip = group.records.find((r) => r.draft.pillarKpiSnip)?.draft;
                     return (
-                      <div key={`snip-${group.key}`} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+                      <div
+                        key={`snip-${group.key}`}
+                        className="rounded-xl border border-border bg-card p-4 shadow-sm"
+                      >
                         <PillarDetailsSection
                           category={first.category}
                           subgroup={first.subgroup}
                           pillarGoal={
-                            group.records.find((r) => r.draft.pillarGoal.text.trim())?.draft.pillarGoal ??
-                            first.pillarGoal
+                            group.records.find((r) => r.draft.pillarGoal.text.trim())?.draft
+                              .pillarGoal ?? first.pillarGoal
                           }
                           onChange={(details) =>
                             updateGroupPillar(
