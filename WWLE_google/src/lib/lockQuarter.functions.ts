@@ -26,6 +26,13 @@ export const lockAndAdvanceQuarter = createServerFn({ method: "POST" })
 
     const state = await ensureAppState(db);
 
+    const { data: settings, error: settingsErr } = await db
+      .from("app_state")
+      .select("include_pillar_scorecards")
+      .eq("id", true)
+      .maybeSingle();
+    if (settingsErr) failSafely("lockQuarter", settingsErr);
+
     const currentQuarter = state.current_quarter;
     const currentYear = state.current_year;
 
@@ -41,6 +48,7 @@ export const lockAndAdvanceQuarter = createServerFn({ method: "POST" })
       lockedAt: new Date().toISOString(),
       initiativesCount: Array.isArray(data.initiatives) ? data.initiatives.length : 0,
       initiatives: data.initiatives,
+      includeSummaries: settings?.include_pillar_scorecards ?? true,
       kpiImages: (images ?? []).map((img) => ({
         initiativeSlug: img.initiative_slug,
         kpiId: img.kpi_id,
@@ -61,6 +69,15 @@ export const lockAndAdvanceQuarter = createServerFn({ method: "POST" })
       failSafely("lockQuarter", lockErr);
     }
 
+    const { data: archived, error: archiveErr } = await db
+      .from("quarter_locks")
+      .select("id, snapshot")
+      .eq("quarter", currentQuarter)
+      .eq("year", currentYear)
+      .maybeSingle();
+    if (archiveErr || !archived)
+      failSafely("lockQuarter", archiveErr ?? new Error("Archive not found"));
+
     const next = nextQuarter({ quarter: currentQuarter, year: currentYear });
 
     const { error: updateErr } = await db
@@ -74,6 +91,8 @@ export const lockAndAdvanceQuarter = createServerFn({ method: "POST" })
     if (updateErr) failSafely("lockQuarter", updateErr);
 
     return {
+      archiveId: archived.id,
+      snapshot: archived.snapshot,
       lockedQuarter: currentQuarter,
       lockedYear: currentYear,
       currentQuarter: next.quarter,

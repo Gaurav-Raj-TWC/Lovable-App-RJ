@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { adminBucket, bucketPath } from "@/integrations/firebase/admin.server";
+import { adminBucket, adminDb, bucketPath } from "@/integrations/firebase/admin.server";
 import { verifyRequestAuth } from "@/integrations/firebase/auth.server";
-import { canonicalJson, presentationInputsSchema } from "./presentation-inputs";
+import { canonicalJson, presentationInputsSchema, presentationImages } from "./presentation-inputs";
+
+import { snapshotEntriesToRows } from "./kpi-image-override";
+import type { Initiative } from "./initiatives/model";
 
 const MAX_BYTES = 30 * 1024 * 1024;
 const reply = (message: string, status: number) =>
@@ -9,6 +12,11 @@ const reply = (message: string, status: number) =>
 
 export function presentationFolder(inputs: unknown): string {
   const parsed = presentationInputsSchema.parse(inputs);
+  if (parsed.archiveId) {
+    return bucketPath(
+      `presentations/${parsed.year}/Q${parsed.quarter}/archive-${parsed.archiveId}`,
+    );
+  }
   const hash = createHash("sha256").update(canonicalJson(parsed)).digest("hex");
   return bucketPath(`presentations/${parsed.year}/Q${parsed.quarter}/${hash}`);
 }
@@ -66,21 +74,50 @@ export async function handlePresentation(request: Request): Promise<Response> {
   }
 
   try {
+    if (inputs.archiveId) {
+      const { data: archive, error } = await adminDb()
+        .from("quarter_locks")
+        .select("quarter, year, snapshot")
+        .eq("id", inputs.archiveId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!archive) return reply("Archived quarter not found", 410);
+      const snapshot = archive.snapshot as {
+        initiatives?: Initiative[];
+        kpiImages?: unknown;
+      } | null;
+      if (
+        archive.quarter !== inputs.quarter ||
+        archive.year !== inputs.year ||
+        !Array.isArray(snapshot?.initiatives) ||
+        canonicalJson(snapshot.initiatives) !== canonicalJson(inputs.initiatives) ||
+        canonicalJson(
+          presentationImages(snapshot.initiatives, snapshotEntriesToRows(snapshot.kpiImages) ?? []),
+        ) !== canonicalJson(inputs.kpiImages)
+      ) {
+        return reply("Presentation inputs do not match the archived quarter", 409);
+      }
+    }
     const bucket = await adminBucket();
     const folder = presentationFolder(inputs);
     const snapshot = bucket.file(`${folder}/inputs.json`);
-    const readSaved = async (): Promise<Response | null> => {
+    let copiedFrom: string | undefined;
+    const readSaved = async (sourceFolder = folder): Promise<Response | null> => {
       let bytes: Buffer;
       try {
-        [bytes] = await snapshot.download();
+        [bytes] = await bucket.file(`${sourceFolder}/inputs.json`).download();
       } catch (error) {
         if ((error as { code?: number }).code === 404) return null;
         throw error;
       }
-      const saved = JSON.parse(bytes.toString("utf8")) as { pdfFile: string };
+      const saved = JSON.parse(bytes.toString("utf8")) as { pdfFile: string; rendered?: unknown };
       if (!/^[a-f0-9-]{36}\.pdf$/.test(saved.pdfFile))
         throw new Error("Invalid stored PDF reference");
-      const [content] = await bucket.file(`${folder}/${saved.pdfFile}`).download();
+      const [content] = await bucket.file(`${sourceFolder}/${saved.pdfFile}`).download();
+      if (sourceFolder !== folder) {
+        rendered = saved.rendered;
+        copiedFrom = sourceFolder;
+      }
       return new Response(new Uint8Array(content), {
         headers: {
           "Content-Type": "application/pdf",
@@ -91,6 +128,12 @@ export async function handlePresentation(request: Request): Promise<Response> {
     };
     const existing = await readSaved();
     if (existing) return existing;
+    if (inputs.archiveId) {
+      // Pin an already exported matching PDF without rendering it again.
+      const { archiveId: _archiveId, ...versionedInputs } = inputs;
+      const previous = await readSaved(presentationFolder(versionedInputs));
+      if (previous) pdf = Buffer.from(await previous.arrayBuffer());
+    }
     if (!pdf) return reply("No saved presentation", 404);
 
     // Publish inputs.json last: readers only see complete PDF/input pairs.
@@ -108,6 +151,7 @@ export async function handlePresentation(request: Request): Promise<Response> {
           inputs,
           rendered,
           pdfFile,
+          ...(copiedFrom ? { copiedFrom } : {}),
           generatedAt: new Date().toISOString(),
           generatedBy: user.userId,
         }),

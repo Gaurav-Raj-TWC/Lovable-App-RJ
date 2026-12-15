@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/AppHeader";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { listArchivedQuarters, getArchivedQuarter } from "@/lib/archive.functions";
-import { ArchiveReviewDialog } from "@/components/archive/ArchiveReviewDialog";
+import { ArchivedPdfDialog } from "@/components/archive/ArchivedPdfDialog";
 import type { KpiImageRow } from "@/lib/kpiImages";
 import { snapshotEntriesToRows } from "@/lib/kpi-image-override";
 import type { Initiative } from "@/lib/initiatives/model";
@@ -20,11 +20,15 @@ import { RevertQuarterDialog, type RevertTarget } from "@/components/admin/Rever
 import { lockAndAdvanceQuarter } from "@/lib/lockQuarter.functions";
 import { exportSlidesToPdf } from "@/lib/exportSlidesPdf";
 import { fetchInitiatives } from "@/lib/initiatives/service";
-import { useAppState, formatQuarter, setIncludePillarScorecards, setSlideTimerSettings } from "@/lib/appState";
+import {
+  useAppState,
+  formatQuarter,
+  setIncludePillarScorecards,
+  setSlideTimerSettings,
+} from "@/lib/appState";
 import { Switch } from "@/components/ui/switch";
 import { cleanupKpiImageBorders, type CleanupProgress } from "@/lib/kpiImageCleanup";
 import { Eraser, Loader2, Lock } from "lucide-react";
-
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   head: () => ({
@@ -72,10 +76,18 @@ function AdminUsersPage() {
       // would imply the quarter advanced.
       const initiatives = await fetchInitiatives();
       const result = await lockFn({ data: { initiatives } });
+      const snapshot = result.snapshot as {
+        initiatives: Initiative[];
+        kpiImages?: unknown;
+        includeSummaries?: boolean;
+      };
       await exportSlidesToPdf({
-        quarter: appState.currentQuarter,
-        year: appState.currentYear,
-        initiatives,
+        quarter: result.lockedQuarter,
+        year: result.lockedYear,
+        archiveId: result.archiveId,
+        initiatives: snapshot.initiatives,
+        kpiImages: snapshotEntriesToRows(snapshot.kpiImages),
+        includeSummaries: snapshot.includeSummaries ?? true,
         onProgress: (p) => setLockProgress(p),
       });
       await qc.invalidateQueries({ queryKey: ["app_state"] });
@@ -108,6 +120,8 @@ function AdminUsersPage() {
   const archiveGetFn = useServerFn(getArchivedQuarter);
   const [archiveViewId, setArchiveViewId] = useState<string | null>(null);
   const [archiveReview, setArchiveReview] = useState<{
+    archiveId: string;
+    includeSummaries: boolean;
     quarter: number;
     year: number;
     initiatives: Initiative[];
@@ -118,13 +132,24 @@ function AdminUsersPage() {
     setArchiveViewId(id);
     try {
       const result = await archiveGetFn({ data: { id } });
-      const snap = result.snapshot as { initiatives?: unknown; kpiImages?: unknown } | null;
+      const snap = result.snapshot as {
+        initiatives?: unknown;
+        kpiImages?: unknown;
+        includeSummaries?: boolean;
+      } | null;
       const initiatives = (snap?.initiatives ?? []) as Initiative[];
       if (!Array.isArray(initiatives) || initiatives.length === 0) {
         toast.error("No saved data available for this quarter.");
         return;
       }
-      setArchiveReview({ quarter, year, initiatives, kpiImages: snapshotEntriesToRows(snap?.kpiImages) });
+      setArchiveReview({
+        archiveId: id,
+        quarter,
+        year,
+        initiatives,
+        kpiImages: snapshotEntriesToRows(snap?.kpiImages),
+        includeSummaries: snap?.includeSummaries ?? true,
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load the archived quarter");
     } finally {
@@ -182,9 +207,7 @@ function AdminUsersPage() {
         <AppHeader />
         <div className="mx-auto max-w-[1000px] px-6 py-12">
           <h1 className="text-2xl font-black tracking-tight">Forbidden</h1>
-          <p className="mt-2 text-muted-foreground">
-            You need administrator access.
-          </p>
+          <p className="mt-2 text-muted-foreground">You need administrator access.</p>
         </div>
       </div>
     );
@@ -358,17 +381,17 @@ function AdminUsersPage() {
         />
 
         {archiveReview && (
-          <ArchiveReviewDialog
+          <ArchivedPdfDialog
             open
             onOpenChange={(open) => !open && setArchiveReview(null)}
+            archiveId={archiveReview.archiveId}
+            includeSummaries={archiveReview.includeSummaries}
             quarter={archiveReview.quarter}
             year={archiveReview.year}
             initiatives={archiveReview.initiatives}
             kpiImages={archiveReview.kpiImages}
           />
         )}
-
-
 
         <section className="mt-8 rounded-xl border border-border bg-card shadow-sm">
           <div className="border-b border-border px-6 py-4">
@@ -407,7 +430,11 @@ function AdminUsersPage() {
               }}
               className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {cleaningImages ? <Loader2 className="animate-spin" size={12} /> : <Eraser size={12} />}
+              {cleaningImages ? (
+                <Loader2 className="animate-spin" size={12} />
+              ) : (
+                <Eraser size={12} />
+              )}
               {cleaningImages ? "Cleaning…" : "Clean chart borders"}
             </button>
             {cleanProgress && (
@@ -464,7 +491,8 @@ function PresentationSettingsCard({
         <div>
           <h2 className="text-lg font-bold">Presentation settings</h2>
           <p className="text-xs text-muted-foreground">
-            Include the Pillar Scorecard slide after each pillar divider in Present mode and the PDF export.
+            Include the Pillar Scorecard slide after each pillar divider in Present mode and the PDF
+            export.
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold">

@@ -7,6 +7,7 @@ export const PRESENTATION_VERSION = "1";
 
 export const presentationInputsSchema = z
   .object({
+    archiveId: z.string().uuid().optional(),
     quarter: z.number().int().min(1).max(4),
     year: z.number().int().min(2000).max(9999),
     templateVersion: z.string().regex(/^[a-zA-Z0-9._-]{1,80}$/),
@@ -27,6 +28,7 @@ export const presentationInputsSchema = z
   .strict();
 
 export interface PresentationInputs {
+  archiveId?: string;
   quarter: number;
   year: number;
   templateVersion: string;
@@ -46,4 +48,23 @@ export function canonicalJson(value: unknown): string {
         )
       : item,
   );
+}
+
+/** Only chart rows used by these slides belong to the presentation inputs. */
+export function presentationImages(
+  initiatives: Pick<Initiative, "slug" | "kpis">[],
+  rows: KpiImageRow[],
+) {
+  return rows
+    .filter((row) =>
+      initiatives.some(
+        (initiative) =>
+          initiative.slug === row.initiative_slug &&
+          initiative.kpis.some((kpi) => kpi.id === row.kpi_id),
+      ),
+    )
+    .sort(
+      (a, b) =>
+        a.initiative_slug.localeCompare(b.initiative_slug) || a.kpi_id.localeCompare(b.kpi_id),
+    );
 }

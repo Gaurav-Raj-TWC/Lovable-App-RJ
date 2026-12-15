@@ -66,9 +66,13 @@ import { SectionSummarySlide } from "@/components/slide/SectionSummarySlide";
 import type { PillarSummary } from "@/lib/pillar-summary-prompt";
 import { fetchPillarSummarySafe } from "@/lib/pillarSummary.service";
 import { InitiativeSlide } from "@/components/slide/InitiativeSlide";
-import { fetchAllKpiImages } from "@/lib/kpiImages";
+import { fetchAllKpiImages, type KpiImageRow } from "@/lib/kpiImages";
 import { hasKpiImageOverride, overrideRows } from "@/lib/kpi-image-override";
-import { PRESENTATION_VERSION, type PresentationInputs } from "@/lib/presentation-inputs";
+import {
+  PRESENTATION_VERSION,
+  presentationImages,
+  type PresentationInputs,
+} from "@/lib/presentation-inputs";
 import { findSavedPresentation, savePresentation } from "@/lib/presentation-storage";
 
 function renderEntry(
@@ -166,6 +170,10 @@ export interface ExportOptions {
   onProgress?: (p: ExportProgress) => void;
   /** Optional initiatives override (e.g. from an archived snapshot). Falls back to live store. */
   initiatives?: Initiative[];
+  /** Archive rows are explicit; null means no recorded images. */
+  kpiImages?: KpiImageRow[] | null;
+  includeSummaries?: boolean;
+  archiveId?: string;
 }
 
 /** Slides rendered at once. Kept small so a 1920x1080 capture stays responsive. */
@@ -239,43 +247,48 @@ function downloadPdf(blob: Blob, fileName: string) {
 
 // Serialize exports because the offscreen renderer and chart cache are shared.
 let exportChain: Promise<unknown> = Promise.resolve();
-export function exportSlidesToPdf(opts: ExportOptions): Promise<void> {
-  const run = exportChain.then(() => exportPresentation(opts));
+export async function exportSlidesToPdf(opts: ExportOptions): Promise<void> {
+  const pdf = await getPresentationPdf(opts);
+  downloadPdf(pdf, `TWC-WW-LE-Update-Q${opts.quarter}-${opts.year}.pdf`);
+}
+
+/** Returns the stored PDF for embedding or downloading; never triggers a download itself. */
+export function getPresentationPdf(opts: ExportOptions): Promise<Blob> {
+  const run = exportChain.then(async () => {
+    try {
+      return await generateOrLoadPresentation(opts);
+    } finally {
+      clearKpiImageCache();
+    }
+  });
   exportChain = run.catch(() => undefined);
   return run;
 }
 
-async function exportPresentation(opts: ExportOptions): Promise<void> {
-  try {
-    await generateOrDownloadPresentation(opts);
-  } finally {
-    clearKpiImageCache();
-  }
-}
-
-async function generateOrDownloadPresentation(opts: ExportOptions): Promise<void> {
+async function generateOrLoadPresentation(opts: ExportOptions): Promise<Blob> {
   const { quarter: quarterNum, year, onProgress } = opts;
-  const [source, state, rows] = await Promise.all([
+  if (opts.archiveId && !opts.initiatives?.length) {
+    throw new Error("No snapshot available for this quarter.");
+  }
+  const [source, includeSummaries, rows] = await Promise.all([
     opts.initiatives ? Promise.resolve(opts.initiatives) : fetchInitiatives(),
-    fetchAppState(),
-    hasKpiImageOverride() ? Promise.resolve(overrideRows()) : fetchAllKpiImages(),
+    opts.includeSummaries !== undefined
+      ? Promise.resolve(opts.includeSummaries)
+      : opts.archiveId
+        ? Promise.resolve(true)
+        : fetchAppState().then((state) => state.includePillarScorecards),
+    opts.kpiImages !== undefined
+      ? Promise.resolve(opts.kpiImages ?? [])
+      : opts.archiveId
+        ? Promise.resolve([])
+        : hasKpiImageOverride()
+          ? Promise.resolve(overrideRows())
+          : fetchAllKpiImages(),
   ]);
-  // Freeze the exact inputs before awaiting generation or any further reads.
   const initiatives: Initiative[] = structuredClone(source);
-  const includeSummaries = state.includePillarScorecards;
-  const kpiImages = structuredClone(
-    rows.filter((row) =>
-      initiatives.some(
-        (initiative) =>
-          initiative.slug === row.initiative_slug &&
-          initiative.kpis.some((kpi) => kpi.id === row.kpi_id),
-      ),
-    ),
-  ).sort(
-    (a, b) =>
-      a.initiative_slug.localeCompare(b.initiative_slug) || a.kpi_id.localeCompare(b.kpi_id),
-  );
+  const kpiImages = structuredClone(presentationImages(initiatives, rows));
   const inputs: PresentationInputs = {
+    ...(opts.archiveId ? { archiveId: opts.archiveId } : {}),
     quarter: quarterNum,
     year,
     templateVersion: PRESENTATION_VERSION,
@@ -283,12 +296,10 @@ async function generateOrDownloadPresentation(opts: ExportOptions): Promise<void
     initiatives,
     kpiImages,
   };
-  const fileName = `TWC-WW-LE-Update-Q${quarterNum}-${year}.pdf`;
   const saved = await findSavedPresentation(inputs);
   if (saved) {
-    downloadPdf(saved, fileName);
     onProgress?.({ current: 1, total: 1 });
-    return;
+    return saved;
   }
   await preloadKpiImages(kpiImages);
   await Promise.all(
@@ -429,7 +440,7 @@ async function generateOrDownloadPresentation(opts: ExportOptions): Promise<void
       },
       blob,
     );
-    downloadPdf(stored, fileName);
+    return stored;
   } finally {
     for (const lane of lanes) {
       lane.root.unmount();

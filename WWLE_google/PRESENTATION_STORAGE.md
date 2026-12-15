@@ -26,7 +26,7 @@ chart rows. Chart bytes in the snapshot remain available after live charts are r
 
 Bump `PRESENTATION_VERSION` in `src/lib/presentation-inputs.ts` whenever slide layout,
 branding assets, or summary prompts change. Historical exports are not backfilled;
-they are saved when next exported.
+they are saved when next viewed or exported.
 
 ## Consistency and failure behavior
 
@@ -51,3 +51,28 @@ Run `npm test`, `npx tsc --noEmit`, and a production build with
 authorization, input validation, cache hits/misses, version changes, concurrent saves,
 partial upload failure, and request size. Export tests verify cache hits skip AI and
 rendering and that archived chart inputs are used.
+
+## Archived-quarter viewing
+
+Archived quarters open a PDF viewer, not the interactive slide renderer used by draft previews.
+The viewer and its Download PDF link use the same saved file, including the cover slide.
+The browser must support inline PDFs; Open PDF and Download PDF remain available as fallbacks.
+
+Each lock has a fixed folder:
+
+```text
+wwle/presentations/2027/Q1/archive-<quarter-lock-id>/
+  inputs.json
+  <generation-uuid>.pdf
+```
+
+The first request pins a matching existing export if one exists; otherwise it renders the
+locked snapshot once and saves the PDF. Later requests use that fixed archive folder even
+when the current template version or live presentation settings change. The server checks
+that the archive still exists and the submitted initiative/chart inputs match its snapshot.
+No live-quarter data is substituted when an archived snapshot is missing.
+
+New locks record the scorecard setting and return their stored snapshot and archive ID to
+the exporter. That exporter saves the PDF in the fixed archive folder immediately. Older
+snapshots without a scorecard setting default to including scorecards, matching the original
+archive preview. Viewing or downloading an archive never advances or restores a quarter.

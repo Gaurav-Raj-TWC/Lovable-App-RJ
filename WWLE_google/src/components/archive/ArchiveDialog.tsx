@@ -5,7 +5,7 @@ import { Archive as ArchiveIcon, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { listArchivedQuarters, getArchivedQuarter } from "@/lib/archive.functions";
 import type { Initiative } from "@/lib/initiatives/model";
-import { ArchiveReviewDialog } from "@/components/archive/ArchiveReviewDialog";
+import { ArchivedPdfDialog } from "@/components/archive/ArchivedPdfDialog";
 import type { KpiImageRow } from "@/lib/kpiImages";
 import { snapshotEntriesToRows } from "@/lib/kpi-image-override";
 import { toast } from "sonner";
@@ -26,6 +26,8 @@ export function ArchiveDialog({ open, onOpenChange }: Props) {
   });
 
   const [review, setReview] = useState<{
+    archiveId: string;
+    includeSummaries: boolean;
     quarter: number;
     year: number;
     initiatives: Initiative[];
@@ -37,13 +39,24 @@ export function ArchiveDialog({ open, onOpenChange }: Props) {
     setLoadingId(id);
     try {
       const result = await getFn({ data: { id } });
-      const snap = result.snapshot as { initiatives?: unknown; kpiImages?: unknown } | null;
+      const snap = result.snapshot as {
+        initiatives?: unknown;
+        kpiImages?: unknown;
+        includeSummaries?: boolean;
+      } | null;
       const initiatives = (snap?.initiatives ?? []) as Initiative[];
       if (!Array.isArray(initiatives) || initiatives.length === 0) {
         toast.error("No snapshot available for this quarter.");
         return;
       }
-      setReview({ quarter, year, initiatives, kpiImages: snapshotEntriesToRows(snap?.kpiImages) });
+      setReview({
+        archiveId: id,
+        quarter,
+        year,
+        initiatives,
+        kpiImages: snapshotEntriesToRows(snap?.kpiImages),
+        includeSummaries: snap?.includeSummaries ?? true,
+      });
       onOpenChange(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load archived quarter");
@@ -121,11 +134,13 @@ export function ArchiveDialog({ open, onOpenChange }: Props) {
       </Dialog>
 
       {review && (
-        <ArchiveReviewDialog
+        <ArchivedPdfDialog
           open={!!review}
           onOpenChange={(o: boolean) => {
             if (!o) setReview(null);
           }}
+          archiveId={review.archiveId}
+          includeSummaries={review.includeSummaries}
           quarter={review.quarter}
           year={review.year}
           initiatives={review.initiatives}

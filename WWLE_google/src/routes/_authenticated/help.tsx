@@ -311,7 +311,7 @@ function HelpPage() {
                   "Check that owners have finished their updates.",
                   "Open the quarter button in the top menu.",
                   "Choose Lock and advance and confirm.",
-                  "The saved copy stays available under archived quarters.",
+                  "Open Archived Quarters to view or download the saved PDF. The same presentation is reused each time.",
                 ]}
                 demo={
                   <DemoFrame caption="Closing a quarter keeps a full copy and moves everyone to the next one.">
