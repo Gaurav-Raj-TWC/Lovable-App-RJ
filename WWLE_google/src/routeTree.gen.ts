@@ -15,6 +15,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
 import { Route as AuthenticatedPresentRouteImport } from './routes/_authenticated/present'
 import { Route as ApiPillarSummaryRouteImport } from './routes/api/pillar-summary'
+import { Route as ApiPresentationsRouteImport } from './routes/api/presentations'
 import { Route as AuthenticatedAdminInitiativeBuilderRouteImport } from './routes/_authenticated/admin/initiative-builder'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedInitiativeSlugRouteImport } from './routes/_authenticated/initiative.$slug'
@@ -50,6 +51,11 @@ const AuthenticatedPresentRoute = AuthenticatedPresentRouteImport.update({
 const ApiPillarSummaryRoute = ApiPillarSummaryRouteImport.update({
   id: '/api/pillar-summary',
   path: '/api/pillar-summary',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPresentationsRoute = ApiPresentationsRouteImport.update({
+  id: '/api/presentations',
+  path: '/api/presentations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminInitiativeBuilderRoute =
@@ -97,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/help': typeof AuthenticatedHelpRoute
   '/present': typeof AuthenticatedPresentRoute
   '/api/pillar-summary': typeof ApiPillarSummaryRoute
+  '/api/presentations': typeof ApiPresentationsRoute
   '/admin/initiative-builder': typeof AuthenticatedAdminInitiativeBuilderRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/initiative/$slug': typeof AuthenticatedInitiativeSlugRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/help': typeof AuthenticatedHelpRoute
   '/present': typeof AuthenticatedPresentRoute
   '/api/pillar-summary': typeof ApiPillarSummaryRoute
+  '/api/presentations': typeof ApiPresentationsRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin/initiative-builder': typeof AuthenticatedAdminInitiativeBuilderRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -126,6 +134,7 @@ export interface FileRoutesById {
   '/_authenticated/help': typeof AuthenticatedHelpRoute
   '/_authenticated/present': typeof AuthenticatedPresentRoute
   '/api/pillar-summary': typeof ApiPillarSummaryRoute
+  '/api/presentations': typeof ApiPresentationsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/initiative-builder': typeof AuthenticatedAdminInitiativeBuilderRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -143,6 +152,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/present'
     | '/api/pillar-summary'
+    | '/api/presentations'
     | '/admin/initiative-builder'
     | '/admin/users'
     | '/initiative/$slug'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/present'
     | '/api/pillar-summary'
+    | '/api/presentations'
     | '/'
     | '/admin/initiative-builder'
     | '/admin/users'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/_authenticated/help'
     | '/_authenticated/present'
     | '/api/pillar-summary'
+    | '/api/presentations'
     | '/_authenticated/'
     | '/_authenticated/admin/initiative-builder'
     | '/_authenticated/admin/users'
@@ -185,6 +197,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiPillarSummaryRoute: typeof ApiPillarSummaryRoute
+  ApiPresentationsRoute: typeof ApiPresentationsRoute
   ApiFilesSplatRoute: typeof ApiFilesSplatRoute
   ApiInitiativeIntakeExtractRoute: typeof ApiInitiativeIntakeExtractRoute
   ApiKpiStylizeRoute: typeof ApiKpiStylizeRoute
@@ -233,6 +246,13 @@ declare module '@tanstack/react-router' {
       path: '/api/pillar-summary'
       fullPath: '/api/pillar-summary'
       preLoaderRoute: typeof ApiPillarSummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/presentations': {
+      id: '/api/presentations'
+      path: '/api/presentations'
+      fullPath: '/api/presentations'
+      preLoaderRoute: typeof ApiPresentationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/initiative-builder': {
@@ -313,6 +333,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiPillarSummaryRoute: ApiPillarSummaryRoute,
+  ApiPresentationsRoute: ApiPresentationsRoute,
   ApiFilesSplatRoute: ApiFilesSplatRoute,
   ApiInitiativeIntakeExtractRoute: ApiInitiativeIntakeExtractRoute,
   ApiKpiStylizeRoute: ApiKpiStylizeRoute,

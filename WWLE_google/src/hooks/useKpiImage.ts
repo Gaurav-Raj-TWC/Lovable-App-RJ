@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { fetchKpiImage, signedKpiUrl, type KpiImageRow } from "@/lib/kpiImages";
-import { getCachedKpiImage } from "@/lib/kpiImageCache";
+import { getCachedKpiImage, isKpiImageCacheActive } from "@/lib/kpiImageCache";
 import { findOverrideRow, hasKpiImageOverride } from "@/lib/kpi-image-override";
 
 export interface KpiImageUrls {
@@ -25,7 +25,7 @@ export function useKpiImage(slug: string | undefined, kpiId: string | undefined)
     }
     // During a PDF export the chart is already in memory as inline data,
     // so skip the database + signed-URL round trips entirely.
-    if (getCachedKpiImage(slug, kpiId)) {
+    if (isKpiImageCacheActive() || getCachedKpiImage(slug, kpiId)) {
       setLoading(false);
       return;
     }

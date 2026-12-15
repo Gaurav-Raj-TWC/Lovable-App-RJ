@@ -55,7 +55,7 @@ import type { Initiative } from "@/lib/initiatives/model";
 import { fetchInitiatives } from "@/lib/initiatives/service";
 import { buildDeckEntries, type DeckEntry } from "@/lib/slide-deck";
 import { fetchAppState } from "@/lib/appState";
-import { preloadKpiImages, clearKpiImageCache } from "@/lib/kpiImageCache";
+import { preloadKpiImages, clearKpiImageCache, cachedKpiImageInputs } from "@/lib/kpiImageCache";
 import { CoverSlide } from "@/components/slide/CoverSlide";
 import {
   SectionDividerSlide,
@@ -66,6 +66,10 @@ import { SectionSummarySlide } from "@/components/slide/SectionSummarySlide";
 import type { PillarSummary } from "@/lib/pillar-summary-prompt";
 import { fetchPillarSummarySafe } from "@/lib/pillarSummary.service";
 import { InitiativeSlide } from "@/components/slide/InitiativeSlide";
+import { fetchAllKpiImages } from "@/lib/kpiImages";
+import { hasKpiImageOverride, overrideRows } from "@/lib/kpi-image-override";
+import { PRESENTATION_VERSION, type PresentationInputs } from "@/lib/presentation-inputs";
+import { findSavedPresentation, savePresentation } from "@/lib/presentation-storage";
 
 function renderEntry(
   entry: DeckEntry,
@@ -220,8 +224,7 @@ async function waitForMount(host: HTMLElement, entryId: string): Promise<HTMLEle
  * bare blob URL, which makes the Windows save dialog offer only
  * "All Files (*.*)".
  */
-function downloadPdf(pdf: jsPDF, fileName: string) {
-  const blob = new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
+function downloadPdf(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -234,14 +237,62 @@ function downloadPdf(pdf: jsPDF, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export async function exportSlidesToPdf(opts: ExportOptions): Promise<void> {
+// Serialize exports because the offscreen renderer and chart cache are shared.
+let exportChain: Promise<unknown> = Promise.resolve();
+export function exportSlidesToPdf(opts: ExportOptions): Promise<void> {
+  const run = exportChain.then(() => exportPresentation(opts));
+  exportChain = run.catch(() => undefined);
+  return run;
+}
+
+async function exportPresentation(opts: ExportOptions): Promise<void> {
+  try {
+    await generateOrDownloadPresentation(opts);
+  } finally {
+    clearKpiImageCache();
+  }
+}
+
+async function generateOrDownloadPresentation(opts: ExportOptions): Promise<void> {
   const { quarter: quarterNum, year, onProgress } = opts;
-  const [initiatives] = await Promise.all([
+  const [source, state, rows] = await Promise.all([
     opts.initiatives ? Promise.resolve(opts.initiatives) : fetchInitiatives(),
-    // Fetch every KPI chart once instead of once per slide.
-    preloadKpiImages(),
-    // Divider photos are CSS backgrounds, so warm the browser cache up front.
-    ...DIVIDER_BACKGROUND_URLS.map(
+    fetchAppState(),
+    hasKpiImageOverride() ? Promise.resolve(overrideRows()) : fetchAllKpiImages(),
+  ]);
+  // Freeze the exact inputs before awaiting generation or any further reads.
+  const initiatives: Initiative[] = structuredClone(source);
+  const includeSummaries = state.includePillarScorecards;
+  const kpiImages = structuredClone(
+    rows.filter((row) =>
+      initiatives.some(
+        (initiative) =>
+          initiative.slug === row.initiative_slug &&
+          initiative.kpis.some((kpi) => kpi.id === row.kpi_id),
+      ),
+    ),
+  ).sort(
+    (a, b) =>
+      a.initiative_slug.localeCompare(b.initiative_slug) || a.kpi_id.localeCompare(b.kpi_id),
+  );
+  const inputs: PresentationInputs = {
+    quarter: quarterNum,
+    year,
+    templateVersion: PRESENTATION_VERSION,
+    includeSummaries,
+    initiatives,
+    kpiImages,
+  };
+  const fileName = `TWC-WW-LE-Update-Q${quarterNum}-${year}.pdf`;
+  const saved = await findSavedPresentation(inputs);
+  if (saved) {
+    downloadPdf(saved, fileName);
+    onProgress?.({ current: 1, total: 1 });
+    return;
+  }
+  await preloadKpiImages(kpiImages);
+  await Promise.all(
+    DIVIDER_BACKGROUND_URLS.map(
       (url) =>
         new Promise<void>((resolve) => {
           const img = new Image();
@@ -250,12 +301,7 @@ export async function exportSlidesToPdf(opts: ExportOptions): Promise<void> {
           img.src = url;
         }),
     ),
-  ]);
-
-  // Admin setting; if it can't be read, keep the scorecards (the default).
-  const includeSummaries = await fetchAppState()
-    .then((s) => s.includePillarScorecards)
-    .catch(() => true);
+  );
   const entries = buildDeckEntries(initiatives, { includeSummaries });
   if (entries.length === 0) {
     clearKpiImageCache();
@@ -268,20 +314,17 @@ export async function exportSlidesToPdf(opts: ExportOptions): Promise<void> {
   // Generate every pillar narrative up front so each summary slide captures a
   // finished page. A failed generation renders the deterministic fallback.
   const summaryEntries = entries.filter((e) => e.kind === "summary");
-  const summaries = new Map<string, PillarSummary | null>(
-    await Promise.all(
-      summaryEntries.map(async (e) => {
-        const summary =
-          e.kind === "summary"
-            ? await fetchPillarSummarySafe(e.categoryName, quarter, e.initiatives)
-            : null;
-        return [e.kind === "summary" ? e.categoryName : "", summary] as [
-          string,
-          PillarSummary | null,
-        ];
-      }),
-    ),
-  );
+  const summaries = new Map<string, PillarSummary | null>();
+  // The summary API throttles per user at 1.5 seconds; avoid caching a deck
+  // whose summaries fell back just because our own requests raced each other.
+  for (const entry of summaryEntries) {
+    if (entry.kind !== "summary") continue;
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    summaries.set(
+      entry.categoryName,
+      await fetchPillarSummarySafe(entry.categoryName, quarter, entry.initiatives),
+    );
+  }
 
   // A small pool of offscreen 1920x1080 mount points, one React root each.
   const lanes: { host: HTMLElement; root: Root }[] = Array.from(
@@ -376,7 +419,17 @@ export async function exportSlidesToPdf(opts: ExportOptions): Promise<void> {
       pdf.addImage(images[i], "JPEG", 0, 0, 1920, 1080, undefined, "FAST");
     }
 
-    downloadPdf(pdf, `TWC-WW-LE-Update-Q${quarterNum}-${year}.pdf`);
+    const blob = new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
+    const stored = await savePresentation(
+      inputs,
+      {
+        summaries: Object.fromEntries(summaries),
+        // Keep the rendered chart bytes even if a live image is later replaced.
+        kpiImages: cachedKpiImageInputs(),
+      },
+      blob,
+    );
+    downloadPdf(stored, fileName);
   } finally {
     for (const lane of lanes) {
       lane.root.unmount();
