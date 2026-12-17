@@ -104,7 +104,7 @@ function AuthPage() {
           {/* Left: brand + Microsoft */}
           <div className="flex flex-col justify-center border-b border-border p-8 md:border-b-0 md:border-r">
             <BrandLogo variant="stacked" height={30} className="self-start" />
-            <p className="kicker mt-8">WW LE</p>
+            <p className="kicker mt-8">Wonderful Way Level Enterprise (WW LE)</p>
             <h1 className="mt-2 text-2xl font-black tracking-tight text-foreground">
               Sign in to continue
             </h1>

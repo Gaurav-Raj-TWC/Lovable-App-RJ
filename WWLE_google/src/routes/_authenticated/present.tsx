@@ -217,8 +217,8 @@ function PresentPage() {
                     </span>
                   </>
                 ) : e.kind === "cover" ? (
-                  <span className="max-w-[200px] truncate font-bold uppercase tracking-wider text-primary">
-                    TWC LE Wonderful Way
+                  <span className="whitespace-nowrap font-bold uppercase tracking-wider text-primary">
+                    Wonderful Way Level Enterprise (WW LE)
                   </span>
                 ) : e.kind === "summary" ? (
                   <span className="max-w-[200px] truncate font-bold uppercase tracking-wider text-primary">

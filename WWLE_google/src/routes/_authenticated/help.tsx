@@ -25,13 +25,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/help")({
   head: () => ({
     meta: [
-      { title: "How to update your initiatives · TWC Wonderful Way" },
+      { title: "How to update your initiatives · Wonderful Way Level Enterprise (WW LE)" },
       {
         name: "description",
         content:
-          "A plain-English walkthrough, with short animations, of how to update a Wonderful Way initiative: editing, statuses, dates, methods, next actions, results and KPI charts.",
+          "A plain-English walkthrough, with short animations, of how to update a Wonderful Way Level Enterprise (WW LE) initiative: editing, statuses, dates, methods, next actions, results and KPI charts.",
       },
-      { property: "og:title", content: "How to update your initiatives · TWC Wonderful Way" },
+      { property: "og:title", content: "How to update your initiatives · Wonderful Way Level Enterprise (WW LE)" },
       {
         property: "og:description",
         content: "Step-by-step guide with animations for updating initiatives.",

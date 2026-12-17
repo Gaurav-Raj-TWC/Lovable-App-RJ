@@ -29,9 +29,11 @@ export function CoverSlide({ quarter }: Props) {
         <BrandLogo variant="horizontal-reverse" height={72} />
         <h1
           className="font-black uppercase leading-[1] text-white"
-          style={{ marginTop: 50, fontSize: 96, letterSpacing: "-0.01em", whiteSpace: "nowrap" }}
+          style={{ marginTop: 50, fontSize: 76, letterSpacing: "-0.01em", whiteSpace: "nowrap" }}
         >
-          TWC LE Wonderful Way
+          Wonderful Way Level Enterprise
+          <br />
+          (WW LE)
         </h1>
         <p
           className="font-extrabold uppercase tracking-[0.2em]"
