@@ -39,7 +39,7 @@ export async function exportTemplateSheetXlsx(
   if (sheets.length === 0) throw new Error("There is nothing to export yet.");
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "TWC Wonderful Way Tracker";
+  workbook.creator = "Wonderful Way Level Enterprise (WW LE)";
   const usedNames = new Set<string>();
 
   for (const sheet of sheets) {

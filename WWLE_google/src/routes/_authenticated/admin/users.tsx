@@ -32,7 +32,7 @@ import { Eraser, Loader2, Lock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   head: () => ({
-    meta: [{ title: "Site Admin — TWC WW Tracker" }],
+    meta: [{ title: "Site Admin — Wonderful Way Level Enterprise (WW LE)" }],
   }),
   component: AdminUsersPage,
 });

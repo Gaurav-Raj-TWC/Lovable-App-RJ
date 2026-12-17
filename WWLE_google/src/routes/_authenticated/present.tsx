@@ -30,10 +30,10 @@ const SECTION_KEYS: Record<string, SectionZoomId> = {
 export const Route = createFileRoute("/_authenticated/present")({
   head: () => ({
     meta: [
-      { title: "Present — TWC WW Tracker" },
+      { title: "Present — Wonderful Way Level Enterprise (WW LE)" },
       {
         name: "description",
-        content: "Leadership presenter view for TWC WW quarterly initiatives.",
+        content: "Leadership presenter view for Wonderful Way Level Enterprise (WW LE) initiatives.",
       },
     ],
   }),
@@ -117,9 +117,9 @@ function PresentPage() {
           <X size={14} /> Exit presenter
         </Link>
         <div className="flex items-center gap-3">
-          <BrandLogo variant="horizontal-reverse" height={18} />
+          <BrandLogo variant="horizontal-reverse" height={16} />
           <span className="text-xs font-semibold uppercase tracking-widest text-white/60">
-            {quarter} · WW Review
+            {quarter} · WW LE Review
           </span>
         </div>
         <button

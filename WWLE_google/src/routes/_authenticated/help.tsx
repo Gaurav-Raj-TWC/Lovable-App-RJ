@@ -34,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/help")({
       { property: "og:title", content: "How to update your initiatives · TWC Wonderful Way" },
       {
         property: "og:description",
-        content: "Step-by-step guide with animations for updating quarterly initiatives.",
+        content: "Step-by-step guide with animations for updating initiatives.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

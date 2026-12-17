@@ -68,7 +68,7 @@ export function SectionDividerSlide({ sectionName, quarter }: Props) {
           {sectionName}
         </h1>
         <div className="mt-12">
-          <BrandLogo variant="oneline-reverse" height={40} />
+          <BrandLogo variant="oneline-reverse" height={30} />
         </div>
       </div>
 

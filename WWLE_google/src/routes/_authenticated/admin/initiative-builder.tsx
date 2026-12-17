@@ -59,13 +59,13 @@ const DRAFTS_QUERY_KEY = ["initiative_drafts"] as const;
 export const Route = createFileRoute("/_authenticated/admin/initiative-builder")({
   head: () => ({
     meta: [
-      { title: "Initiative Builder — TWC WW Tracker" },
+      { title: "Initiative Builder — Wonderful Way Level Enterprise (WW LE)" },
       {
         name: "description",
         content:
           "Admin tool that reads photographed planning sheets and turns them into a saved draft of next year's Wonderful Way initiatives.",
       },
-      { property: "og:title", content: "Initiative Builder — TWC WW Tracker" },
+      { property: "og:title", content: "Initiative Builder — Wonderful Way Level Enterprise (WW LE)" },
       {
         property: "og:description",
         content: "Build, preview and publish next year's initiatives from handwritten sheets.",

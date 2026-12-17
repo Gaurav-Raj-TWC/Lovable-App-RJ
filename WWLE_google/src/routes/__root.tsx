@@ -85,12 +85,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "TWC WW LE Initiatives Update" },
-      { name: "description", content: "Track and present TWC Worldwide LE quarterly initiatives." },
-      { property: "og:title", content: "TWC WW LE Initiatives Update" },
+      { title: "Wonderful Way Level Enterprise (WW LE)" },
+      { name: "description", content: "Track and present Wonderful Way Level Enterprise (WW LE) initiatives." },
+      { property: "og:title", content: "Wonderful Way Level Enterprise (WW LE)" },
       {
         property: "og:description",
-        content: "Track and present TWC Worldwide LE quarterly initiatives.",
+        content: "Track and present Wonderful Way Level Enterprise (WW LE) initiatives.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

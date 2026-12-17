@@ -7,9 +7,9 @@ type Variant =
   | "stacked-reverse"
   | "oneline-reverse";
 
-/** Wonderful Ai logo (public/brand/wonderful-ai-logo.png, 1029 x 242). */
-const LOGO_URL = "/brand/wonderful-ai-logo.png";
-const RATIO = 1029 / 242;
+/** The Wonderful Company logo (public/brand/wonderful-co-logo.png, 1120 x 128). */
+const LOGO_URL = "/brand/wonderful-co-logo.png";
+const RATIO = 1120 / 128;
 
 /** "-reverse" variants sit on dark backgrounds: render the logo white. */
 const isReverse = (v: Variant) => v.endsWith("-reverse");
@@ -24,7 +24,7 @@ export function BrandLogo({ variant = "horizontal", height = 32, className }: Pr
   return (
     <img
       src={LOGO_URL}
-      alt="Wonderful Ai"
+      alt="The Wonderful Company"
       height={height}
       width={Math.round(height * RATIO)}
       style={{

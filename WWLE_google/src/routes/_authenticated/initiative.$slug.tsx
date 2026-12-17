@@ -109,7 +109,7 @@ export const Route = createFileRoute("/_authenticated/initiative/$slug")({
   head: ({ params }) => ({
     meta: [
       { title: `Edit · ${params.slug}` },
-      { name: "description", content: "Edit a TWC WW quarterly initiative." },
+      { name: "description", content: "Edit a Wonderful Way Level Enterprise (WW LE) initiative." },
     ],
   }),
   component: EditorPage,

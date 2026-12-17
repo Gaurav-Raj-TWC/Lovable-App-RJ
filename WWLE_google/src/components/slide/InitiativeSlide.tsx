@@ -199,7 +199,7 @@ export function InitiativeSlide({
       >
         <span className="text-white/70">{copyrightLine(label)}</span>
         <span className="text-center uppercase tracking-widest text-white/70">
-          WW Quarterly Review · {label}
+          WW LE Review · {label}
         </span>
         <span className="text-right text-white/90">
           {index + 1} / {total}

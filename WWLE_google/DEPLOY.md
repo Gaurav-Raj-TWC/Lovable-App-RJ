@@ -40,7 +40,7 @@ GOOGLE_CLOUD_PROJECT=automation-dev-596d2 FIREBASE_DATABASE_URL=... FIREBASE_STO
   npx tsx scripts/bootstrap-admin.ts --quarter 4 --year 2026
 ```
 
-Branding: the logo is `public/brand/wonderful-ai-logo.png`. Slide dividers and the cover use
+Branding: the logo is `public/brand/wonderful-co-logo.png`. Slide dividers and the cover use
 built-in brand-green gradients and the favicon is an inline SVG, so no other image files are needed.
 
 ## Local

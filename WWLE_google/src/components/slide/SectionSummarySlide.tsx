@@ -374,7 +374,7 @@ export function SectionSummarySlide({
       >
         <span className="text-white/70">{copyrightLine(quarter)}</span>
         <span className="text-center uppercase tracking-widest text-white/70">
-          WW Quarterly Review · {quarter}
+          WW LE Review · {quarter}
         </span>
         <span aria-hidden />
       </div>

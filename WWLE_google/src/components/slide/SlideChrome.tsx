@@ -31,7 +31,7 @@ export function SlideHeaderBar() {
       className="relative flex items-center px-16"
       style={{ height: HEADER_BAR_HEIGHT, background: "#046A38" }}
     >
-      <BrandLogo variant="oneline-reverse" height={18} />
+      <BrandLogo variant="oneline-reverse" height={16} />
       <span
         className="pointer-events-none absolute left-0 right-0 text-center font-bold uppercase"
         style={{ fontSize: 15, letterSpacing: "0.22em", color: "#FFFFFF" }}

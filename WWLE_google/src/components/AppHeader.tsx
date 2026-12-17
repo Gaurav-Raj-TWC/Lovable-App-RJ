@@ -162,8 +162,8 @@ export function AppHeader() {
           >
             <div className="flex w-max min-w-full items-center gap-1 [&>*]:shrink-0">
               <Link to="/" className="mr-auto flex items-center gap-3 pr-4">
-                <BrandLogo variant="horizontal" height={28} className="dark:hidden" />
-                <BrandLogo variant="horizontal-reverse" height={28} className="hidden dark:block" />
+                <BrandLogo variant="horizontal" height={22} className="dark:hidden" />
+                <BrandLogo variant="horizontal-reverse" height={22} className="hidden dark:block" />
               </Link>
               <Link
                 to="/"

@@ -34,17 +34,17 @@ const STATUS_TINT: Record<Status, string> = {
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
-      { title: "TWC WW LE Initiatives Update" },
+      { title: "Wonderful Way Level Enterprise (WW LE)" },
       {
         name: "description",
         content:
-          "TWC WW LE Initiatives Update — track and present quarterly initiatives for The Wonderful Company.",
+          "Wonderful Way Level Enterprise (WW LE) — track and present initiatives for The Wonderful Company.",
       },
-      { property: "og:title", content: "TWC WW LE Initiatives Update" },
+      { property: "og:title", content: "Wonderful Way Level Enterprise (WW LE)" },
       {
         property: "og:description",
         content:
-          "TWC WW LE Initiatives Update — track and present quarterly initiatives for The Wonderful Company.",
+          "Wonderful Way Level Enterprise (WW LE) — track and present initiatives for The Wonderful Company.",
       },
     ],
   }),
@@ -116,7 +116,7 @@ function Index() {
             {quarterLabel ? `${quarterLabel} — In Progress` : "In Progress"}
           </p>
           <h1 className="mt-2 text-4xl font-black tracking-tight hero-brand-title md:text-5xl">
-            TWC WW LE Initiatives Update
+            Wonderful Way Level Enterprise (WW LE)
           </h1>
           <div className="mt-6">
             <OwnerFilter

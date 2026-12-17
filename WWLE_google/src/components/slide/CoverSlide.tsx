@@ -26,7 +26,7 @@ export function CoverSlide({ quarter }: Props) {
         <path d={WONDERFUL_HEART_PATH} fill="#046A38" fillRule="evenodd" />
       </svg>
       <div className="absolute left-0 right-0 flex flex-col items-center text-center" style={{ top: 250 }}>
-        <BrandLogo variant="horizontal-reverse" height={110} />
+        <BrandLogo variant="horizontal-reverse" height={72} />
         <h1
           className="font-black uppercase leading-[1] text-white"
           style={{ marginTop: 50, fontSize: 96, letterSpacing: "-0.01em", whiteSpace: "nowrap" }}
